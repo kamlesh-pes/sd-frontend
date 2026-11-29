@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import App from '../App'
 import { server } from '../test/server'
@@ -65,4 +65,34 @@ it('renders the admin orders route after backend role verification', async () =>
   expect(await screen.findByRole('heading', { name: 'Orders' })).toBeInTheDocument()
   expect(screen.queryByRole('textbox', { name: 'Search products' })).not.toBeInTheDocument()
   expect(screen.getByText('Dashboard data is not connected yet.')).toBeInTheDocument()
+})
+
+it('clears the local session when the user logs out after admin access verification fails', async () => {
+  window.history.replaceState({}, '', '/admin/products')
+  setAdminSession('ROLE_ADMIN')
+  server.use(
+    http.get('/api/v1/auth/me', () =>
+      HttpResponse.json(
+        { error: { code: 'UNAUTHORIZED', message: 'Unauthorized', correlationId: 'test' } },
+        { status: 401 }
+      )
+    ),
+    http.post(
+      '/api/v1/auth/logout',
+      () =>
+        HttpResponse.json(
+          { error: { code: 'NETWORK_ERROR', message: 'Logout unavailable', correlationId: 'test' } },
+          { status: 503 }
+        )
+    )
+  )
+  render(<App />)
+
+  expect(await screen.findByText(/unable to verify admin access/i)).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Log out' }))
+
+  await waitFor(() => {
+    expect(window.sessionStorage.getItem('sd-auth-session')).toBeNull()
+    expect(screen.getByRole('link', { name: 'Log in to continue' })).toBeInTheDocument()
+  })
 })

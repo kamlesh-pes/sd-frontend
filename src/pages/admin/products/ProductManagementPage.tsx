@@ -18,7 +18,48 @@ import {
   updateProductStock,
   type AdminProduct,
 } from '../../../lib/api/admin/products'
+import { formatCentsAsMoney, parseMoneyToCents } from '../../../lib/money'
 import AdminLayout from '../Layout'
+
+function getFixedDiscountEffectivePrice(product: AdminProduct, basePrice: string): string {
+  if (product.effectivePrice !== undefined && product.effectivePrice !== null) {
+    return String(product.effectivePrice)
+  }
+
+  const basePriceCents = parseMoneyToCents(basePrice)
+  const discountCents = parseMoneyToCents(String(product.discountValue ?? product.discount ?? ''))
+  if (basePriceCents === null || discountCents === null || discountCents >= basePriceCents) {
+    return ''
+  }
+
+  return formatCentsAsMoney(basePriceCents - discountCents)
+}
+
+function getProductPromotion(values: ProductFormValues) {
+  const effectivePrice = values.effectivePrice?.trim() ?? ''
+  const discount = Number(values.discount ?? 0)
+
+  if (effectivePrice && discount > 0) {
+    throw new Error('Enter either a discount or an effective price, not both.')
+  }
+
+  if (effectivePrice) {
+    const basePriceCents = parseMoneyToCents(values.price)
+    const effectivePriceCents = parseMoneyToCents(effectivePrice)
+    if (basePriceCents === null || effectivePriceCents === null || effectivePriceCents < 1 || effectivePriceCents > basePriceCents) {
+      throw new Error('Effective price must be greater than 0 and no more than the product price.')
+    }
+
+    const discountCents = basePriceCents - effectivePriceCents
+    return discountCents > 0
+      ? { discountType: 'FIXED' as const, discountValue: discountCents / 100 }
+      : {}
+  }
+
+  return discount > 0
+    ? { discountType: 'PERCENTAGE' as const, discountValue: discount }
+    : {}
+}
 
 export function ProductManagementPage() {
   const [products, setProducts] = useState<AdminProduct[]>([])
@@ -85,35 +126,24 @@ export function ProductManagementPage() {
 
   const createOrUpdateProduct = async (values: ProductFormValues) => {
     try {
+      const isUpdate = Boolean(values.id)
+      const payload = {
+        sku: values.sku?.trim() ?? '',
+        name: values.name.trim(),
+        description: values.description?.trim() ?? '',
+        categoryId: values.categoryId,
+        brandId: values.brandId,
+        basePrice: Number(values.price),
+        stock: Number(values.stock || 0),
+        ...getProductPromotion(values),
+        active: true,
+      }
       if (values.id) {
-        const payload = {
-          name: values.name,
-          sku: values.sku,
-          brand: brands.find((brand) => brand.id === values.brandId)?.name ?? '',
-          category: categories.find((category) => category.id === values.categoryId)?.name ?? '',
-          description: values.description,
-          price: values.price,
-          stock: Number(values.stock || 0),
-          discount: Number(values.discount ?? 0),
-        }
-        const updated = await updateAdminProduct(values.id, payload)
+        const updated = await updateAdminProduct(values.id, payload, values.image)
         setProducts((current) =>
           current.map((product) => (product.id === updated.id ? { ...product, ...updated } : product))
         )
       } else {
-        const payload = {
-          sku: values.sku?.trim() ?? '',
-          name: values.name.trim(),
-          description: values.description?.trim() ?? '',
-          categoryId: values.categoryId,
-          brandId: values.brandId,
-          basePrice: Number(values.price),
-          stock: Number(values.stock || 0),
-          ...(Number(values.discount ?? 0) > 0
-            ? { discountType: 'PERCENTAGE' as const, discountValue: Number(values.discount) }
-            : {}),
-          active: true,
-        }
         const created = await createAdminProduct(payload, values.image)
         setProducts((current) => [created, ...current])
       }
@@ -121,6 +151,9 @@ export function ProductManagementPage() {
       setSelectedProductId(null)
       setIsCreating(false)
       setError(null)
+      if (isUpdate) {
+        await loadProducts()
+      }
     } catch (submitError) {
       setError(submitError instanceof Error ? submitError.message : 'Unable to save product.')
     }
@@ -216,9 +249,30 @@ export function ProductManagementPage() {
                       ? selectedProduct.categoryId
                       : categories.find((category) => category.name === selectedProduct.category)?.id ?? '',
                     description: selectedProduct.description ?? '',
-                    price: String(selectedProduct.price ?? '0'),
+                    price: String(
+                      selectedProduct.basePrice
+                      ?? selectedProduct.price
+                      ?? selectedProduct.effectivePrice
+                      ?? '0'
+                    ),
                     stock: String(selectedProduct.stock ?? 0),
-                    discount: String(selectedProduct.discount ?? 0),
+                    discount: selectedProduct.discountType === 'FIXED'
+                      ? ''
+                      : String(selectedProduct.discountValue ?? selectedProduct.discount ?? ''),
+                    effectivePrice: selectedProduct.discountType === 'FIXED'
+                      ? getFixedDiscountEffectivePrice(selectedProduct, String(
+                          selectedProduct.basePrice
+                          ?? selectedProduct.price
+                          ?? selectedProduct.effectivePrice
+                          ?? '0'
+                        ))
+                      : '',
+                    existingImageUrl:
+                      selectedProduct.imageUrl
+                      ?? (typeof selectedProduct.images === 'object' && selectedProduct.images
+                        ? (selectedProduct.images as { primary?: string; thumbnail?: string }).primary
+                          ?? (selectedProduct.images as { primary?: string; thumbnail?: string }).thumbnail
+                        : undefined),
                   }
                 : undefined
             }

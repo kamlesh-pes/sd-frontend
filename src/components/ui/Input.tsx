@@ -12,6 +12,9 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
         {label && (
           <label htmlFor={props.id} className="mb-2 text-sm font-medium text-foreground">
             {label}
+            {props.required && (
+              <span className="ml-1 text-destructive" aria-hidden="true">*</span>
+            )}
           </label>
         )}
         <input

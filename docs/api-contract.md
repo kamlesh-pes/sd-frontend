@@ -390,7 +390,7 @@ Required fields: `sku` (max 64 characters), `name` (max 200 characters), `descri
 ### `PUT /admin/products/{id}`
 
 - **Path parameters:** `id` is the product UUID.
-- **Request body:** JSON `ProductRequest` with the same fields as the `product` part of `POST /admin/products`. Image upload is available when creating a product.
+- **Request body:** JSON `ProductRequest` with the same fields as the `product` part of `POST /admin/products`, or `multipart/form-data` containing that JSON as a `product` part and an optional `image` file part when replacing the image. Set the `product` part's content type to `application/json`; the browser must set the multipart boundary.
 - **Success:** `200`; updated product in the standard envelope.
 
 ### `GET /admin/products`

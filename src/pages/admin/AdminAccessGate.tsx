@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { verifyAdminAccess } from '../../lib/api/auth'
 import Button from '../../components/ui/Button'
+import { useAuth } from '../../hooks/useAuth'
 import { AdminAccessDenied } from './index'
 
 interface AdminAccessGateProps {
@@ -8,8 +9,24 @@ interface AdminAccessGateProps {
 }
 
 export function AdminAccessGate({ children }: AdminAccessGateProps) {
+  const { logout } = useAuth()
   const [attempt, setAttempt] = useState(0)
   const [status, setStatus] = useState<'checking' | 'allowed' | 'denied' | 'error'>('checking')
+  const [logoutError, setLogoutError] = useState<string | null>(null)
+
+  const handleLogout = async () => {
+    setLogoutError(null)
+
+    try {
+      await logout()
+    } catch (error) {
+      setLogoutError(
+        error instanceof Error
+          ? `You have been signed out locally, but the server could not be notified: ${error.message}`
+          : 'You have been signed out locally, but the server could not be notified.'
+      )
+    }
+  }
 
   useEffect(() => {
     let isCurrentAttempt = true
@@ -57,6 +74,10 @@ export function AdminAccessGate({ children }: AdminAccessGateProps) {
         <Button variant="secondary" onClick={() => setAttempt((current) => current + 1)}>
           Retry
         </Button>
+        <Button variant="secondary" onClick={() => void handleLogout()}>
+          Log out
+        </Button>
+        {logoutError && <p className="text-sm text-destructive">{logoutError}</p>}
       </main>
     )
   }

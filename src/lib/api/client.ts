@@ -138,7 +138,12 @@ export async function apiPut<T>(
   return apiRequest<T>(endpoint, {
     ...options,
     method: 'PUT',
-    body: body ? JSON.stringify(body) : undefined,
+    body:
+      typeof FormData !== 'undefined' && body instanceof FormData
+        ? body
+        : body
+          ? JSON.stringify(body)
+          : undefined,
   })
 }
 

@@ -3,6 +3,7 @@ import Button from '../ui/Button'
 import Input from '../ui/Input'
 import Card, { CardBody, CardDescription, CardHeader, CardTitle } from '../ui/Card'
 import type { CatalogItem } from '../../lib/api/admin/catalog'
+import { parseMoneyToCents } from '../../lib/money'
 
 export interface ProductFormValues {
   id?: string
@@ -14,7 +15,9 @@ export interface ProductFormValues {
   price: string
   stock: string
   discount?: string
+  effectivePrice?: string
   image?: File | null
+  existingImageUrl?: string
 }
 
 export interface ProductFormProps {
@@ -37,7 +40,8 @@ const emptyValues: ProductFormValues = {
   description: '',
   price: '',
   stock: '0',
-  discount: '0',
+  discount: '',
+  effectivePrice: '',
 }
 
 export function ProductForm({
@@ -63,8 +67,18 @@ export function ProductForm({
   }, [initialValues])
 
   const updateField = (field: keyof ProductFormValues, value: string) => {
-    setValues((current) => ({ ...current, [field]: value }))
-    setErrors((current) => ({ ...current, [field]: undefined }))
+    setValues((current) => ({
+      ...current,
+      [field]: value,
+      ...(field === 'discount' && value.trim() ? { effectivePrice: '' } : {}),
+      ...(field === 'effectivePrice' && value.trim() ? { discount: '' } : {}),
+    }))
+    setErrors((current) => ({
+      ...current,
+      [field]: undefined,
+      ...(field === 'discount' ? { effectivePrice: undefined } : {}),
+      ...(field === 'effectivePrice' ? { discount: undefined } : {}),
+    }))
   }
 
   const validate = () => {
@@ -82,10 +96,28 @@ export function ProductForm({
       nextErrors.description = 'Description is required.'
     }
 
+    const priceCents = parseMoneyToCents(values.price)
     if (!values.price.trim()) {
       nextErrors.price = 'Price is required.'
-    } else if (!/^\d+(\.\d{1,2})?$/.test(values.price) || Number(values.price) < 0.01 || Number(values.price) > 99999999.99) {
+    } else if (priceCents === null || priceCents < 1 || priceCents > 9999999999) {
       nextErrors.price = 'Enter a price from 0.01 to 99999999.99 with at most 2 decimal places.'
+    }
+
+    const effectivePrice = values.effectivePrice?.trim() ?? ''
+    const discount = values.discount?.trim() ?? ''
+    if (effectivePrice && discount && Number(discount) > 0) {
+      nextErrors.effectivePrice = 'Enter either a discount or an effective price, not both.'
+    } else if (effectivePrice) {
+      const effectivePriceCents = parseMoneyToCents(effectivePrice)
+      if (effectivePriceCents === null || effectivePriceCents < 1) {
+        nextErrors.effectivePrice = 'Effective price must be greater than 0 and have at most 2 decimal places.'
+      } else if (priceCents !== null && effectivePriceCents > priceCents) {
+        nextErrors.effectivePrice = 'Effective price cannot be greater than the product price.'
+      }
+    }
+
+    if (discount && (!Number.isFinite(Number(discount)) || Number(discount) < 0 || Number(discount) > 100)) {
+      nextErrors.discount = 'Discount must be between 0 and 100%.'
     }
 
     if (!values.categoryId) {
@@ -94,6 +126,10 @@ export function ProductForm({
 
     if (!values.brandId) {
       nextErrors.brandId = 'Brand is required.'
+    }
+
+    if (mode === 'create' && !imageFile) {
+      nextErrors.image = 'Product image is required.'
     }
 
     setErrors(nextErrors)
@@ -154,6 +190,7 @@ export function ProductForm({
             <div className="flex flex-col">
               <label htmlFor="product-brand" className="mb-2 text-sm font-medium text-foreground">
                 Brand
+                <span className="ml-1 text-destructive" aria-hidden="true">*</span>
               </label>
               <select
                 id="product-brand"
@@ -174,6 +211,7 @@ export function ProductForm({
             <div className="flex flex-col">
               <label htmlFor="product-category" className="mb-2 text-sm font-medium text-foreground">
                 Category
+                <span className="ml-1 text-destructive" aria-hidden="true">*</span>
               </label>
               <select
                 id="product-category"
@@ -202,7 +240,7 @@ export function ProductForm({
             placeholder="Detailed product description"
           />
 
-          <div className="grid gap-4 md:grid-cols-3">
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
             <Input
               id="product-price"
               label="Price"
@@ -232,28 +270,61 @@ export function ProductForm({
               type="number"
               min="0"
               max="100"
-              value={values.discount ?? '0'}
+              step="0.01"
+              value={values.discount ?? ''}
               onChange={(event) => updateField('discount', event.target.value)}
+              error={errors.discount}
+            />
+
+            <Input
+              id="product-effective-price"
+              label="Effective price"
+              type="number"
+              min="0.01"
+              step="0.01"
+              value={values.effectivePrice ?? ''}
+              onChange={(event) => updateField('effectivePrice', event.target.value)}
+              error={errors.effectivePrice}
             />
           </div>
+          <p className="text-sm text-muted-foreground">
+            Enter either a discount or an effective price.
+          </p>
 
-          {mode === 'create' && (
-            <div className="flex flex-col">
-              <label htmlFor="product-image" className="mb-2 text-sm font-medium text-foreground">
-                Product image
-              </label>
-              <input
-                id="product-image"
-                type="file"
-                accept="image/*"
-                className="rounded-md border border-border bg-surface px-3 py-2 text-sm text-foreground file:mr-3 file:rounded file:border-0 file:bg-muted file:px-3 file:py-1 file:text-foreground"
-                onChange={(event) => setImageFile(event.target.files?.[0] ?? null)}
-              />
-              {imageFile && (
-                <p className="mt-1 text-sm text-muted-foreground">{imageFile.name}</p>
+          <div className="flex flex-col">
+            <label htmlFor="product-image" className="mb-2 text-sm font-medium text-foreground">
+              Product image
+              {mode === 'create' && (
+                <span className="ml-1 text-destructive" aria-hidden="true">*</span>
               )}
-            </div>
-          )}
+            </label>
+            {mode === 'edit' && values.existingImageUrl && (
+              <img
+                src={values.existingImageUrl}
+                alt="Current product"
+                className="mb-3 h-32 w-32 rounded-md border border-border object-cover"
+              />
+            )}
+            <input
+              id="product-image"
+              type="file"
+              accept="image/*"
+              required={mode === 'create'}
+              aria-invalid={Boolean(errors.image)}
+              aria-describedby={errors.image ? 'product-image-error' : undefined}
+              className={`rounded-md border border-border bg-surface px-3 py-2 text-sm text-foreground file:mr-3 file:rounded file:border-0 file:bg-muted file:px-3 file:py-1 file:text-foreground ${errors.image ? 'border-destructive' : ''}`}
+              onChange={(event) => {
+                setImageFile(event.target.files?.[0] ?? null)
+                setErrors((current) => ({ ...current, image: undefined }))
+              }}
+            />
+            {imageFile && (
+              <p className="mt-1 text-sm text-muted-foreground">Selected: {imageFile.name}</p>
+            )}
+            {errors.image && (
+              <p id="product-image-error" className="mt-1 text-sm text-destructive">{errors.image}</p>
+            )}
+          </div>
 
           <div className="flex justify-end gap-3 pt-2">
             {onCancel && (

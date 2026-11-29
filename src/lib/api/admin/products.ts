@@ -1,5 +1,5 @@
 import { admin } from '../endpoints'
-import { apiDelete, apiGet, apiPatch, apiPost } from '../client'
+import { apiDelete, apiGet, apiPatch, apiPost, apiPut } from '../client'
 
 export interface AdminProduct {
   id: string
@@ -8,10 +8,18 @@ export interface AdminProduct {
   brand?: string
   category?: string
   price?: string | number
+  basePrice?: string | number
+  effectivePrice?: string | number
   stock?: number
   sku?: string
   discount?: number
+  discountType?: 'PERCENTAGE' | 'FIXED'
+  discountValue?: number
   imageUrl?: string
+  images?: {
+    primary?: string
+    thumbnail?: string
+  }
   [key: string]: unknown
 }
 
@@ -24,15 +32,19 @@ export interface ProductPageResponse {
 }
 
 export interface ProductPayload {
-  id?: string
+  sku: string
   name: string
-  sku?: string
-  brand?: string
-  category?: string
-  description?: string
-  price: string | number
+  description: string
+  categoryId: string
+  brandId: string
+  basePrice: number
+  discountType?: 'PERCENTAGE' | 'FIXED'
+  discountValue?: number
+  discountStartsAt?: string
+  discountEndsAt?: string
   stock?: number
-  discount?: number
+  attributes?: Record<string, string>
+  active?: boolean
 }
 
 export interface ProductCreateRequest {
@@ -63,8 +75,13 @@ function normalizeProductPage(payload: unknown): ProductPageResponse {
         ? (data.content as AdminProduct[])
         : []
 
+  const normalizedItems = items.map((item) => ({
+    ...item,
+    imageUrl: item.imageUrl ?? item.images?.thumbnail ?? item.images?.primary,
+  }))
+
   return {
-    items,
+    items: normalizedItems,
     page: typeof data.page === 'number' ? data.page : typeof data.number === 'number' ? data.number : 0,
     size: typeof data.size === 'number' ? data.size : items.length,
     totalPages: typeof data.totalPages === 'number' ? data.totalPages : 1,
@@ -108,8 +125,19 @@ export async function createAdminProduct(
   return product as AdminProduct
 }
 
-export async function updateAdminProduct(id: string, payload: Partial<ProductPayload>): Promise<AdminProduct> {
-  return apiPost<AdminProduct>(admin.products.update(id), payload)
+export async function updateAdminProduct(
+  id: string,
+  payload: Partial<ProductPayload>,
+  image?: File | null
+): Promise<AdminProduct> {
+  if (!image) {
+    return apiPut<AdminProduct>(admin.products.update(id), payload)
+  }
+
+  const formData = new FormData()
+  formData.append('product', new Blob([JSON.stringify(payload)], { type: 'application/json' }))
+  formData.append('image', image)
+  return apiPut<AdminProduct>(admin.products.update(id), formData)
 }
 
 export async function deleteAdminProduct(id: string): Promise<void> {
