@@ -20,7 +20,7 @@ Responsive electronics/computer e-commerce SPA.
 Type-ahead, debounce, minimum 2 characters, full-text search over name/brand/category/description/SKU, fuzzy matching, “Did you mean?”, filters for category/brand/price/stock, sorting by relevance/price/newest, pagination.
 
 ## Cart
-Guests can add/update/remove items. Server provides authoritative stock and totals. Merge guest cart into account after authentication.
+Guests can add/update/remove items and see the guest cart quantity before signing in. Customer product cards provide an add-to-cart action, and the cart quantity links to a cart-details page before and after authentication. Authenticated cart updates use the server; server provides authoritative stock and totals. Merge guest cart into account after authentication. Admins do not see customer cart controls.
 
 ## Checkout
 Authentication required. Preserve checkout/cart context through login. Show/select shipping address and server-calculated summary. Submit idempotency key. Payment result is server-authoritative.

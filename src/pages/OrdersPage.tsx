@@ -1,3 +1,5 @@
+import { formatIndianCurrency } from '../lib/money'
+
 export interface OrderItemSummary {
   id: string
   name: string
@@ -52,7 +54,7 @@ export default function OrdersPage({ orders = [] }: OrdersPageProps) {
                 <span className="rounded-full bg-muted px-2 py-1 text-xs font-medium text-foreground">
                   {order.status}
                 </span>
-                <strong className="text-lg font-semibold text-foreground">${Number.parseFloat(order.total).toFixed(2)}</strong>
+                <strong className="text-lg font-semibold text-foreground">{formatIndianCurrency(order.total)}</strong>
               </div>
             </div>
 

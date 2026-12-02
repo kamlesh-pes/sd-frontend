@@ -1,5 +1,6 @@
 import { useCallback } from 'react'
 import { mergeGuestCartIntoServerCart } from '../lib/api/cart'
+import { saveCartImageFallbacks } from '../lib/persistence/guestCartStorage'
 import { guestCartStore } from '../state/guestCart'
 
 export function useCartMerge() {
@@ -12,7 +13,9 @@ export function useCartMerge() {
 
     try {
       await mergeGuestCartIntoServerCart(items)
+      saveCartImageFallbacks(items)
       guestCartStore.getState().clear()
+      window.dispatchEvent(new CustomEvent('sahastra-cart-changed'))
       return true
     } catch {
       return false

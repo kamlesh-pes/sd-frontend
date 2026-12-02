@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import ProductManagementPage from './products'
 import AdminLayout from './Layout'
+import AdminOrdersPage from './orders/AdminOrdersPage'
 
 export interface AdminRouteProps {
   isAdmin?: boolean
@@ -58,7 +59,7 @@ export function AdminDashboardPage({ title = 'Admin dashboard', stats = [] }: Ad
 export const adminRoutes = [
   { path: '/admin', label: 'Dashboard', element: <AdminDashboardPage /> },
   { path: '/admin/products', label: 'Products', element: <ProductManagementPage /> },
-  { path: '/admin/orders', label: 'Orders', element: <AdminDashboardPage title="Orders" /> },
+  { path: '/admin/orders', label: 'Orders', element: <AdminOrdersPage /> },
   { path: '/admin/reports', label: 'Reports', element: <AdminDashboardPage title="Reports" /> },
 ]
 

@@ -2,11 +2,9 @@ import { apiGet, apiPost } from './client'
 import { orders } from './endpoints'
 
 export interface CheckoutAddress {
-  fullName: string
-  email: string
-  addressLine1: string
+  shippingAddress: string
   city: string
-  state: string
+  state?: string
   postalCode: string
   country: string
 }
@@ -44,10 +42,10 @@ export function generateIdempotencyKey(prefix = 'checkout'): string {
 }
 
 export async function createOrder(
-  cartId: string,
+  shippingAddress: CheckoutAddress,
   idempotencyKey: string = generateIdempotencyKey()
 ): Promise<OrderResponse> {
-  return apiPost<OrderResponse>(orders.create, { cartId, idempotencyKey }, { idempotencyKey })
+  return apiPost<OrderResponse>(orders.create, shippingAddress, { idempotencyKey })
 }
 
 export async function listOrders(): Promise<OrderResponse[]> {

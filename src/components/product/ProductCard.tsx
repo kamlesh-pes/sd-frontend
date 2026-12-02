@@ -1,39 +1,82 @@
+import { useState } from 'react'
 import type { Product } from '../../lib/api/products'
+import { formatIndianCurrency } from '../../lib/money'
+import './ProductCard.css'
 
 interface ProductCardProps {
   product: Product
+  // The product parameter is part of the callback's public API.
+  // eslint-disable-next-line no-unused-vars
+  onAddToCart?: (product: Product) => Promise<void>
 }
 
-export function ProductCard({ product }: ProductCardProps) {
+export function ProductCard({ product, onAddToCart }: ProductCardProps) {
+  const [isAdding, setIsAdding] = useState(false)
+  const [isAdded, setIsAdded] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const price = product.price ?? '0.00'
   const mrp = product.basePrice
-  const hasDiscount = mrp !== undefined && Number(mrp) > Number(price)
-  const formatPrice = (value: string | number) =>
-    `₹${typeof value === 'number' ? value.toFixed(2) : value}`
+  const hasDiscount = product.price !== undefined && mrp !== undefined && Number(mrp) > Number(price)
 
   return (
-    <article className="flex h-full min-w-0 flex-col rounded-lg border border-border bg-card p-4 shadow-sm">
-      <div className="mb-3 aspect-[4/3] w-full overflow-hidden rounded-md bg-white">
+    <article className="product-card">
+      <div className="product-card__media">
+        {hasDiscount && <span className="product-card__badge">SALE</span>}
         {product.imageUrl && (
           <img
             src={product.imageUrl}
             alt={product.name}
             loading="lazy"
-            className="h-full w-full object-contain"
+            className="product-card__image"
           />
         )}
+        {!product.imageUrl && (
+          <span className="product-card__placeholder" aria-hidden="true">✦</span>
+        )}
       </div>
-      <p className="text-xs uppercase tracking-wide text-muted-foreground">{product.category ?? 'Uncategorized'}</p>
-      <h3 className="mt-2 text-base font-semibold text-foreground">{product.name}</h3>
-      <p className="mt-1 text-sm text-muted-foreground">{product.brand ?? 'Unknown brand'}</p>
-      <div className="mt-auto flex items-center justify-between gap-2 pt-4">
-        <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-          <span className="text-base font-medium text-foreground">{formatPrice(price)}</span>
-          {hasDiscount && (
-            <span className="text-sm text-muted-foreground line-through">{formatPrice(mrp)}</span>
+      <div className="product-card__body">
+        <span className="product-card__category">{product.category ?? 'Uncategorized'}</span>
+        <h3 className="product-card__title">{product.name}</h3>
+        {product.brand && <p className="product-card__brand">{product.brand}</p>}
+        <div className="product-card__footer">
+          <div className="product-card__pricing">
+            <span className="product-card__price">{formatIndianCurrency(price)}</span>
+            {hasDiscount && (
+              <span className="product-card__mrp">{formatIndianCurrency(mrp)}</span>
+            )}
+          </div>
+          {product.stock !== undefined && (
+            <span className="product-card__stock">{product.stock} in stock</span>
+          )}
+          {onAddToCart && (
+            <button
+              type="button"
+              className="product-card__add"
+              aria-label={product.stock !== undefined && Number(product.stock) <= 0
+                ? `${product.name} is out of stock`
+                : isAdded
+                  ? `${product.name} added to cart`
+                  : `Add ${product.name} to cart`}
+              title={isAdded ? 'Added to cart' : 'Add to cart'}
+              disabled={isAdding || (product.stock !== undefined && Number(product.stock) <= 0)}
+              onClick={async () => {
+                setIsAdding(true)
+                setError(null)
+                try {
+                  await onAddToCart(product)
+                  setIsAdded(true)
+                } catch (addError) {
+                  setError(addError instanceof Error ? addError.message : 'Unable to add this product to your cart.')
+                } finally {
+                  setIsAdding(false)
+                }
+              }}
+            >
+              <span aria-hidden="true">{isAdded ? '✓' : '+'}</span>
+            </button>
           )}
         </div>
-        <span className="text-xs text-muted-foreground">{product.stock ?? 0} in stock</span>
+        {error && <p role="alert" className="product-card__error">{error}</p>}
       </div>
     </article>
   )

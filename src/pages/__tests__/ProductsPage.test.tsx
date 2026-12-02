@@ -1,7 +1,13 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { saveSession } from '../../lib/auth/session'
+import { guestCartStore } from '../../state/guestCart'
+import { guestCartStorageKey } from '../../lib/persistence/guestCartStorage'
+import { useAppStore } from '../../state/store'
 import ProductsPage from '../ProductsPage'
+import SiteHeader from '../../components/layout/SiteHeader'
 
 describe('ProductsPage', () => {
   const mockFetch = vi.fn()
@@ -9,6 +15,10 @@ describe('ProductsPage', () => {
   beforeEach(() => {
     vi.stubGlobal('fetch', mockFetch)
     mockFetch.mockReset()
+    window.sessionStorage.clear()
+    window.localStorage.removeItem(guestCartStorageKey)
+    guestCartStore.getState().clear()
+    useAppStore.getState().resetFilters()
     mockFetch.mockResolvedValue({
       ok: true,
       status: 200,
@@ -34,17 +44,57 @@ describe('ProductsPage', () => {
     })
   })
 
-  it('renders products fetched from the API and supports search input', async () => {
+  function renderProductsPage() {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-
-    render(
+    return render(
       <QueryClientProvider client={queryClient}>
+        <SiteHeader />
         <ProductsPage />
       </QueryClientProvider>
     )
+  }
+
+  it('renders products fetched from the API and supports search input', async () => {
+    renderProductsPage()
 
     await waitFor(() => {
       expect(screen.getByText('Laptop Pro')).toBeInTheDocument()
+    })
+
+    it('shows products from the selected category', async () => {
+      const user = userEvent.setup()
+      mockFetch.mockImplementation(async (input: string) => {
+        const requestUrl = new URL(String(input), window.location.origin)
+        const category = requestUrl.searchParams.get('category')
+        const allProducts = [
+          { id: 'p1', name: 'Laptop Pro', categoryName: 'Electronics', effectivePrice: '1499.00' },
+          { id: 'p2', name: 'Mechanical Keyboard', categoryName: 'Accessories', price: '89.99' },
+        ]
+
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            items: category
+              ? allProducts.filter((product) => product.categoryName.toLowerCase() === category.toLowerCase())
+              : allProducts,
+            totalPages: 1,
+            page: 0,
+          }),
+          headers: new Headers(),
+        }
+      })
+
+      renderProductsPage()
+
+      await user.selectOptions(await screen.findByLabelText('Select category'), 'electronics')
+
+      expect(await screen.findByText('Laptop Pro')).toBeInTheDocument()
+      expect(screen.queryByText('Mechanical Keyboard')).not.toBeInTheDocument()
+      expect(mockFetch).toHaveBeenCalledWith(
+        '/api/v1/products?category=electronics',
+        expect.objectContaining({ method: 'GET' })
+      )
     })
 
     expect(screen.getByText('electronics')).toBeInTheDocument()
@@ -56,5 +106,139 @@ describe('ProductsPage', () => {
 
     const input = screen.getByLabelText(/search products/i)
     expect(input).toBeInTheDocument()
+  })
+
+  it('shows and updates the guest cart size from product cards', async () => {
+    const user = userEvent.setup()
+    renderProductsPage()
+
+    expect(await screen.findByRole('link', { name: 'Cart: 0 items' })).toBeInTheDocument()
+    await user.click((await screen.findAllByRole('button', { name: /Add .* to cart/ }))[0])
+
+    expect(screen.getByRole('link', { name: 'Cart: 1 items' })).toBeInTheDocument()
+  })
+
+  it('loads signed-in cart size and adds products using the backend cart API', async () => {
+    const user = userEvent.setup()
+    let serverCartQuantity = 2
+    act(() => {
+      saveSession({
+        accessToken: 'customer-token',
+        user: { id: 'user-1', role: 'ROLE_CUSTOMER' },
+      })
+    })
+    mockFetch.mockImplementation(async (input: string) => {
+      const url = String(input)
+      if (url === '/api/v1/cart') {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            data: { items: [{ productId: 'p1', name: 'Laptop Pro', quantity: serverCartQuantity }] },
+          }),
+          headers: new Headers(),
+        }
+      }
+      if (url === '/api/v1/cart/items') {
+        serverCartQuantity += 1
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ success: true }),
+          headers: new Headers(),
+        }
+      }
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          items: [
+            { id: 'p1', name: 'Laptop Pro', categoryName: 'electronics', brandName: 'BrandX', effectivePrice: '1499.00', stock: 5 },
+            { id: 'p2', name: 'Mechanical Keyboard', category: 'accessories', brand: 'BrandY', price: '89.99', stock: 1 },
+          ],
+          totalPages: 1,
+          page: 0,
+        }),
+        headers: new Headers(),
+      }
+    })
+
+    renderProductsPage()
+
+    expect(await screen.findByRole('link', { name: 'Cart: 2 items' })).toBeInTheDocument()
+    expect(await screen.findAllByRole('button', { name: /Add .* to cart/ })).toHaveLength(2)
+    await user.click(screen.getAllByRole('button', { name: /Add .* to cart/ })[0])
+
+    await waitFor(() => {
+      expect(mockFetch).toHaveBeenCalledWith(
+        '/api/v1/cart/items',
+        expect.objectContaining({
+          method: 'POST',
+          body: JSON.stringify({ productId: 'p1', quantity: 1 }),
+        })
+      )
+    })
+    expect(await screen.findByRole('link', { name: 'Cart: 3 items' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Cart: 3 items' })).toHaveAttribute('href', '/cart')
+  })
+
+  it('refreshes the cart after signing in without remounting the page', async () => {
+    mockFetch.mockImplementation(async (input: string) => {
+      if (String(input) === '/api/v1/cart') {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            data: { items: [{ productId: 'p1', name: 'Laptop Pro', quantity: 2 }] },
+          }),
+          headers: new Headers(),
+        }
+      }
+
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          items: [
+            { id: 'p1', name: 'Laptop Pro', categoryName: 'electronics', brandName: 'BrandX', effectivePrice: '1499.00' },
+            { id: 'p2', name: 'Mechanical Keyboard', category: 'accessories', brand: 'BrandY', price: '89.99' },
+          ],
+          totalPages: 1,
+          page: 0,
+        }),
+        headers: new Headers(),
+      }
+    })
+
+    renderProductsPage()
+    expect(await screen.findByRole('link', { name: 'Cart: 0 items' })).toBeInTheDocument()
+
+    act(() => {
+      saveSession({
+        accessToken: 'customer-token',
+        user: { id: 'user-1', role: 'ROLE_CUSTOMER' },
+      })
+    })
+
+    expect(await screen.findByRole('link', { name: 'Cart: 2 items' })).toBeInTheDocument()
+    expect(mockFetch).toHaveBeenCalledWith(
+      '/api/v1/cart',
+      expect.objectContaining({
+        headers: expect.any(Headers),
+      })
+    )
+  })
+
+  it('does not show cart controls or fetch cart data for admins', async () => {
+    saveSession({
+      accessToken: 'admin-token',
+      user: { id: 'admin-1', role: 'ROLE_ADMIN' },
+    })
+    renderProductsPage()
+
+    expect(await screen.findByText('Laptop Pro')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /cart/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Add .* to cart/ })).not.toBeInTheDocument()
+    expect(mockFetch).not.toHaveBeenCalledWith('/api/v1/cart', expect.anything())
   })
 })

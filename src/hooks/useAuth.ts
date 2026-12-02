@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
 import { loginUser, logoutUser, refreshSession } from '../lib/api/auth'
-import { AuthUser, getSession, clearSession, saveSession } from '../lib/auth/session'
+import {
+  authSessionChangeEvent,
+  AuthUser,
+  getSession,
+  clearSession,
+  saveSession,
+} from '../lib/auth/session'
 import { useCartMerge } from './useCartMerge'
 
 export interface AuthState {
@@ -24,6 +30,8 @@ export function useAuth(): AuthState {
 
   useEffect(() => {
     syncSession()
+    window.addEventListener(authSessionChangeEvent, syncSession)
+    return () => window.removeEventListener(authSessionChangeEvent, syncSession)
   }, [syncSession])
 
   const login = useCallback(async (payload: { email: string; password: string }) => {

@@ -1,4 +1,5 @@
 export const guestCartStorageKey = 'sd-guest-cart'
+export const cartImageFallbacksStorageKey = 'sd-cart-image-fallbacks'
 
 export interface GuestCartEntry {
   productId: string
@@ -77,6 +78,42 @@ export function saveGuestCart(items: GuestCartEntry[]): void {
 
 export function clearGuestCart(): void {
   window.localStorage.removeItem(guestCartStorageKey)
+}
+
+function loadCartImageFallbacks(): Record<string, string> {
+  try {
+    const raw = window.localStorage.getItem(cartImageFallbacksStorageKey)
+    if (!raw) {
+      return {}
+    }
+
+    const fallbacks: unknown = JSON.parse(raw)
+    if (typeof fallbacks !== 'object' || fallbacks === null || Array.isArray(fallbacks)) {
+      return {}
+    }
+
+    return Object.fromEntries(
+      Object.entries(fallbacks).filter((entry): entry is [string, string] => typeof entry[1] === 'string')
+    )
+  } catch {
+    return {}
+  }
+}
+
+export function saveCartImageFallbacks(items: Pick<GuestCartEntry, 'productId' | 'imageUrl'>[]): void {
+  const fallbacks = loadCartImageFallbacks()
+
+  for (const item of items) {
+    if (item.imageUrl) {
+      fallbacks[item.productId] = item.imageUrl
+    }
+  }
+
+  window.localStorage.setItem(cartImageFallbacksStorageKey, JSON.stringify(fallbacks))
+}
+
+export function getCartImageFallback(productId: string): string | undefined {
+  return loadCartImageFallbacks()[productId]
 }
 
 export function mergeGuestCartWithServerCart(

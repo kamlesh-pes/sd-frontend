@@ -1,32 +1,58 @@
-import { FormEvent, useState } from 'react'
+import { FormEvent, useEffect, useState } from 'react'
 import Button from '../components/ui/Button'
 import AddressForm, { ShippingAddress } from '../components/checkout/AddressForm'
 import OrderSummary, { CheckoutCartItem } from '../components/checkout/OrderSummary'
 import { createOrder, generateIdempotencyKey } from '../lib/api/orders'
-
-export interface CheckoutPageProps {
-  cartId?: string
-  cartItems?: CheckoutCartItem[]
-}
+import { getCart, normalizeCartItems } from '../lib/api/cart'
+import { getCartImageFallback } from '../lib/persistence/guestCartStorage'
 
 const emptyAddress: ShippingAddress = {
-  fullName: '',
-  email: '',
-  addressLine1: '',
+  shippingAddress: '',
   city: '',
   state: '',
   postalCode: '',
   country: '',
 }
 
-export default function CheckoutPage({
-  cartId = 'guest-cart',
-  cartItems = [],
-}: CheckoutPageProps) {
+export default function CheckoutPage() {
   const [address, setAddress] = useState<ShippingAddress>(emptyAddress)
+  const [cartItems, setCartItems] = useState<CheckoutCartItem[]>([])
+  const [isCartLoading, setIsCartLoading] = useState(true)
+  const [cartError, setCartError] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [orderId, setOrderId] = useState<string | null>(null)
+
+  useEffect(() => {
+    let active = true
+
+    void getCart()
+      .then((response) => {
+        if (active) {
+          setCartItems(
+            normalizeCartItems(response).map((item) => ({
+              ...item,
+              imageUrl: item.imageUrl ?? getCartImageFallback(item.productId),
+            }))
+          )
+          setCartError(null)
+        }
+      })
+      .catch((loadError: unknown) => {
+        if (active) {
+          setCartError(loadError instanceof Error ? loadError.message : 'Unable to load your cart.')
+        }
+      })
+      .finally(() => {
+        if (active) {
+          setIsCartLoading(false)
+        }
+      })
+
+    return () => {
+      active = false
+    }
+  }, [])
 
   const handleAddressChange = (field: keyof ShippingAddress, value: string) => {
     setAddress((current) => ({ ...current, [field]: value }))
@@ -40,7 +66,13 @@ export default function CheckoutPage({
 
     try {
       const idempotencyKey = generateIdempotencyKey('checkout')
-      const response = await createOrder(cartId, idempotencyKey)
+      const response = await createOrder({
+        shippingAddress: address.shippingAddress.trim(),
+        city: address.city.trim(),
+        ...(address.state.trim() ? { state: address.state.trim() } : {}),
+        postalCode: address.postalCode.trim(),
+        country: address.country.trim(),
+      }, idempotencyKey)
       setOrderId(response.id ?? response.orderId ?? 'order-placed')
     } catch (submissionError) {
       setError(
@@ -69,17 +101,32 @@ export default function CheckoutPage({
         </p>
       )}
 
-      <form className="grid gap-6 lg:grid-cols-[1.3fr_0.7fr]" onSubmit={handleSubmit}>
-        <section className="space-y-6 rounded-xl border border-border bg-background p-5">
-          <AddressForm address={address} onChange={handleAddressChange} />
+      {cartError && (
+        <p role="alert" className="mb-4 rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
+          {cartError}
+        </p>
+      )}
 
-          <Button type="submit" disabled={isSubmitting || cartItems.length === 0} className="w-full">
-            {isSubmitting ? 'Placing order...' : 'Place order'}
-          </Button>
+      {isCartLoading ? (
+        <p role="status" className="text-sm text-muted-foreground">Loading your cart...</p>
+      ) : cartError ? null : cartItems.length === 0 ? (
+        <section className="rounded-lg border border-border p-6">
+          <p className="text-foreground">Your cart is empty.</p>
+          <a className="mt-3 inline-block text-primary underline" href="/cart">Return to cart</a>
         </section>
+      ) : (
+        <form className="grid gap-6 lg:grid-cols-[1.3fr_0.7fr]" onSubmit={(event) => void handleSubmit(event)}>
+          <section className="space-y-6 rounded-xl border border-border bg-background p-5">
+            <AddressForm address={address} onChange={handleAddressChange} />
 
-        <OrderSummary cartItems={cartItems} />
-      </form>
+            <Button type="submit" disabled={isSubmitting} className="w-full">
+              {isSubmitting ? 'Placing order...' : 'Place order'}
+            </Button>
+          </section>
+
+          <OrderSummary cartItems={cartItems} />
+        </form>
+      )}
     </main>
   )
 }

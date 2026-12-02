@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it, vi } from 'vitest'
 import type { Product } from '../../../lib/api/products'
 import { ProductCard } from '../ProductCard'
 
@@ -14,8 +15,9 @@ describe('ProductCard', () => {
 
     render(<ProductCard product={product} />)
 
-    expect(screen.getByText('₹117600.00')).toHaveClass('text-base')
-    expect(screen.getByText('₹120000.00')).toHaveClass('text-sm', 'line-through')
+    expect(screen.getByText('₹1,17,600.00')).toHaveClass('product-card__price')
+    expect(screen.getByText('₹1,20,000.00')).toHaveClass('product-card__mrp')
+    expect(screen.getByText('SALE')).toBeInTheDocument()
   })
 
   it('does not show MRP when the product has no discount', () => {
@@ -45,7 +47,35 @@ describe('ProductCard', () => {
       />
     )
 
-    expect(screen.getByRole('img', { name: 'Monitor' })).toHaveClass('h-full', 'w-full', 'object-contain')
-    expect(container.querySelector('.aspect-\\[4\\/3\\]')).toHaveClass('bg-white')
+    expect(screen.getByRole('img', { name: 'Monitor' })).toHaveClass('product-card__image')
+    expect(container.querySelector('.product-card__media')).toHaveClass('product-card__media')
+  })
+
+  it('adds an in-stock product to the cart when enabled for customers', async () => {
+    const user = userEvent.setup()
+    const onAddToCart = vi.fn().mockResolvedValue(undefined)
+    const product: Product = {
+      id: 'p-4',
+      name: 'Headphones',
+      stock: 3,
+    }
+
+    render(<ProductCard product={product} onAddToCart={onAddToCart} />)
+
+    await user.click(screen.getByRole('button', { name: 'Add Headphones to cart' }))
+
+    expect(onAddToCart).toHaveBeenCalledWith(product)
+    expect(screen.getByRole('button', { name: 'Headphones added to cart' })).toBeInTheDocument()
+  })
+
+  it('does not allow adding an out-of-stock product', () => {
+    render(
+      <ProductCard
+        product={{ id: 'p-5', name: 'Unavailable item', stock: 0 }}
+        onAddToCart={vi.fn()}
+      />
+    )
+
+    expect(screen.getByRole('button', { name: 'Unavailable item is out of stock' })).toBeDisabled()
   })
 })

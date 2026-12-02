@@ -85,6 +85,10 @@ function normalizeProductPage(payload: unknown): ProductPageResponse {
   }
 }
 
+function normalizeCategory(value: string): string {
+  return value.trim().toLocaleLowerCase().replace(/[^a-z0-9]/g, '')
+}
+
 export async function fetchProducts(options: FetchProductsOptions = {}): Promise<ProductPageResponse> {
   const { category, page = 0, size = 20 } = options
   const params = new URLSearchParams()
@@ -125,7 +129,24 @@ export async function searchProducts(options: SearchProductsOptions): Promise<Pr
     params.set('size', String(size))
   }
 
+  if (category && category !== 'all') {
+    params.set('category', category)
+  }
+
   const suffix = params.toString() ? `&${params.toString()}` : ''
   const data = await apiGet<unknown>(`${baseEndpoint}${suffix}`)
-  return normalizeProductPage(data)
+  const response = normalizeProductPage(data)
+
+  if (!category || category === 'all') {
+    return response
+  }
+
+  const normalizedCategory = normalizeCategory(category)
+  return {
+    ...response,
+    items: response.items.filter(
+      (product) => typeof product.category === 'string'
+        && normalizeCategory(product.category) === normalizedCategory
+    ),
+  }
 }

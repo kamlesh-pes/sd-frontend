@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { vi } from 'vitest'
 import Button from '../Button'
 
 describe('Button', () => {
@@ -8,10 +9,10 @@ describe('Button', () => {
     expect(screen.getByRole('button', { name: /click me/i })).toBeDefined()
   })
 
-  it('renders with primary variant by default', () => {
+  it('renders with the shared primary button style by default', () => {
     const { container } = render(<Button>Button</Button>)
     const button = container.querySelector('button')
-    expect(button?.className).toContain('bg-primary')
+    expect(button?.className).toContain('app-button-primary')
   })
 
   it('renders with different variants', () => {

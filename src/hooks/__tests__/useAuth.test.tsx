@@ -54,6 +54,8 @@ describe('useAuth', () => {
   })
 
   it('merges guest cart items into the server cart after successful login', async () => {
+    const cartChangedHandler = vi.fn()
+    window.addEventListener('sahastra-cart-changed', cartChangedHandler, { once: true })
     mockLoginUser.mockResolvedValue({
       accessToken: 'token-123',
       refreshToken: 'refresh-123',
@@ -66,6 +68,7 @@ describe('useAuth', () => {
       name: 'Mechanical Keyboard',
       quantity: 1,
       unitPrice: '79.00',
+      imageUrl: '/media/products/keyboard.webp',
     })
 
     const { result } = renderHook(() => useAuth())
@@ -81,9 +84,15 @@ describe('useAuth', () => {
         name: 'Mechanical Keyboard',
         quantity: 1,
         unitPrice: '79.00',
+        imageUrl: '/media/products/keyboard.webp',
       },
     ])
     expect(guestCartStore.getState().items).toHaveLength(0)
+    expect(JSON.parse(window.localStorage.getItem('sd-cart-image-fallbacks') ?? '{}')).toEqual({
+      'product-1': '/media/products/keyboard.webp',
+    })
+    expect(cartChangedHandler).toHaveBeenCalledTimes(1)
+    window.removeEventListener('sahastra-cart-changed', cartChangedHandler)
   })
 
   it('clears the session when logging out', async () => {

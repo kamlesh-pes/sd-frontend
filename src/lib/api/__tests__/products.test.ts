@@ -1,7 +1,7 @@
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
-import { listAdminProducts } from '../admin/products'
-import { fetchProducts } from '../products'
+import { listAdminProducts, listAllAdminProducts } from '../admin/products'
+import { fetchProducts, searchProducts } from '../products'
 import { server } from '../../../test/server'
 
 describe('product API response handling', () => {
@@ -71,6 +71,26 @@ describe('product API response handling', () => {
     })
   })
 
+  it('applies the selected category to search requests and returned results', async () => {
+    let requestCategory: string | null = null
+    server.use(
+      http.get('/api/v1/search', ({ request }) => {
+        requestCategory = new URL(request.url).searchParams.get('category')
+        return HttpResponse.json({
+          items: [
+            { id: 'p-1', name: 'Laptop', categoryName: 'Electronics' },
+            { id: 'p-2', name: 'Mouse', categoryName: 'Accessories' },
+          ],
+        })
+      })
+    )
+
+    await expect(searchProducts({ query: 'device', category: 'electronics' })).resolves.toMatchObject({
+      items: [{ id: 'p-1', name: 'Laptop', category: 'Electronics' }],
+    })
+    expect(requestCategory).toBe('electronics')
+  })
+
   it('reads admin products from the backend data envelope', async () => {
     server.use(
       http.get('/api/v1/admin/products', () =>
@@ -80,7 +100,13 @@ describe('product API response handling', () => {
             totalElements: 1,
             totalPages: 1,
             size: 20,
-            content: [{ id: 'p-2', name: 'Admin Laptop' }],
+            content: [{
+              id: 'p-2',
+              name: 'Admin Laptop',
+              brandName: 'Acme',
+              categoryName: 'Electronics',
+              images: { thumbnail: '/media/products/admin-laptop.webp' },
+            }],
             number: 0,
           },
         })
@@ -88,8 +114,41 @@ describe('product API response handling', () => {
     )
 
     await expect(listAdminProducts()).resolves.toMatchObject({
-      items: [{ id: 'p-2', name: 'Admin Laptop' }],
+      items: [{
+        id: 'p-2',
+        name: 'Admin Laptop',
+        brand: 'Acme',
+        category: 'Electronics',
+        imageUrl: '/media/products/admin-laptop.webp',
+      }],
       total: 1,
     })
+  })
+
+  it('loads all admin product pages for inventory search', async () => {
+    const requestedPages: Array<[number, number]> = []
+    server.use(
+      http.get('/api/v1/admin/products', ({ request }) => {
+        const url = new URL(request.url)
+        const page = Number(url.searchParams.get('page') ?? 0)
+        const size = Number(url.searchParams.get('size') ?? 20)
+        requestedPages.push([page, size])
+        return HttpResponse.json({
+          data: {
+            totalElements: 2,
+            totalPages: 2,
+            size,
+            content: [{ id: `p-${page + 1}`, name: `Product ${page + 1}` }],
+            number: page,
+          },
+        })
+      })
+    )
+
+    await expect(listAllAdminProducts()).resolves.toMatchObject([
+      { id: 'p-1', name: 'Product 1' },
+      { id: 'p-2', name: 'Product 2' },
+    ])
+    expect(requestedPages).toEqual([[0, 100], [1, 100]])
   })
 })

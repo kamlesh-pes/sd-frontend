@@ -1,32 +1,95 @@
-import { apiDelete, apiGet, apiPatch, apiPost } from './client'
+import { apiDelete, apiGet, apiPost, apiPut } from './client'
 import { cart } from './endpoints'
 import type { GuestCartEntry } from '../persistence/guestCartStorage'
 
 export interface CartItemPayload {
   productId: string
-  name?: string
   quantity: number
-  unitPrice?: string
 }
 
-export interface CartItemResponse extends CartItemPayload {
-  id?: string
+export interface CartViewItem {
+  productId: string
+  name: string
+  quantity: number
+  unitPrice?: string | number
+  imageUrl?: string
 }
 
-export async function getCart(): Promise<Record<string, unknown>> {
-  return apiGet<Record<string, unknown>>(cart.get)
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null
 }
 
-export async function addCartItem(item: CartItemPayload): Promise<CartItemResponse> {
-  return apiPost<CartItemResponse>(cart.addItem, item)
+export function normalizeCartItems(payload: unknown): CartViewItem[] {
+  if (!isRecord(payload)) {
+    throw new Error('The cart response was invalid.')
+  }
+
+  const data = isRecord(payload.data) ? payload.data : payload
+  const cartData = isRecord(data.cart) ? data.cart : data
+  const items = Array.isArray(cartData.items)
+    ? cartData.items
+    : Array.isArray(cartData.cartItems)
+      ? cartData.cartItems
+      : null
+
+  if (!items) {
+    throw new Error('The cart response did not contain any items.')
+  }
+
+  return items.map((value) => {
+    if (!isRecord(value)) {
+      throw new Error('The cart response contained an invalid item.')
+    }
+
+    const product = isRecord(value.product) ? value.product : {}
+    const productId = value.productId ?? product.id
+    const name = value.name ?? value.productName ?? product.name
+    const quantity = Number(value.quantity)
+    const unitPrice = value.unitPrice ?? value.price ?? product.effectivePrice ?? product.price ?? product.basePrice
+    const productImages = isRecord(product.images) ? product.images : {}
+    const itemImages = isRecord(value.images) ? value.images : {}
+    const imageUrl =
+      value.imageUrl ??
+      product.imageUrl ??
+      productImages.thumbnail ??
+      productImages.primary ??
+      itemImages.thumbnail ??
+      itemImages.primary
+
+    if (
+      typeof productId !== 'string'
+      || typeof name !== 'string'
+      || !Number.isInteger(quantity)
+      || quantity < 1
+      || (unitPrice !== undefined && typeof unitPrice !== 'string' && typeof unitPrice !== 'number')
+    ) {
+      throw new Error('The cart response contained an invalid item.')
+    }
+
+    return {
+      productId,
+      name,
+      quantity,
+      unitPrice: typeof unitPrice === 'string' || typeof unitPrice === 'number' ? unitPrice : undefined,
+      imageUrl: typeof imageUrl === 'string' ? imageUrl : undefined,
+    }
+  })
 }
 
-export async function updateCartItem(itemId: string, payload: { quantity: number }): Promise<CartItemResponse> {
-  return apiPatch<CartItemResponse>(cart.updateItem(itemId), payload)
+export async function getCart(): Promise<unknown> {
+  return apiGet<unknown>(cart.get)
 }
 
-export async function removeCartItem(itemId: string): Promise<void> {
-  await apiDelete<void>(cart.removeItem(itemId))
+export async function addCartItem(item: CartItemPayload): Promise<unknown> {
+  return apiPost<unknown>(cart.addItem, item)
+}
+
+export async function updateCartItem(productId: string, payload: { quantity: number }): Promise<unknown> {
+  return apiPut<unknown>(cart.updateItem(productId), payload)
+}
+
+export async function removeCartItem(productId: string): Promise<unknown> {
+  return apiDelete<unknown>(cart.removeItem(productId))
 }
 
 export async function mergeGuestCartIntoServerCart(items: GuestCartEntry[]): Promise<void> {
@@ -37,9 +100,7 @@ export async function mergeGuestCartIntoServerCart(items: GuestCartEntry[]): Pro
   for (const item of items) {
     await addCartItem({
       productId: item.productId,
-      name: item.name,
       quantity: item.quantity,
-      unitPrice: item.unitPrice,
     })
   }
 }

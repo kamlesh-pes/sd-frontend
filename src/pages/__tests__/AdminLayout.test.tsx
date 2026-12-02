@@ -11,8 +11,14 @@ describe('admin layout', () => {
     )
 
     expect(screen.getByRole('heading', { name: /admin dashboard/i })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Sahastra Digital admin home' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Sahastra Digital logo' })).toHaveAttribute('src', '/assets/logo.png')
+    expect(screen.getByText('SAHASTRA')).toBeInTheDocument()
+    expect(screen.getByText(/DIGITAL/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /dashboard/i })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /products/i })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /orders/i })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /reports/i })).toBeInTheDocument()
     expect(screen.getByText('Dashboard content')).toBeInTheDocument()
   })
 

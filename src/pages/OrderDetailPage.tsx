@@ -2,6 +2,7 @@ import { FormEvent, useState } from 'react'
 import Button from '../components/ui/Button'
 import OrderTimeline from '../components/order/OrderTimeline'
 import { cancelOrder, createSupportRequest } from '../lib/api/orders'
+import { formatIndianCurrency } from '../lib/money'
 
 export interface OrderDetailShippingAddress {
   fullName: string
@@ -87,7 +88,7 @@ export default function OrderDetailPage({ order }: OrderDetailPageProps) {
                   <p className="font-medium text-foreground">{item.name}</p>
                   <p className="text-sm text-muted-foreground">Qty: {item.quantity}</p>
                 </div>
-                <p className="font-medium text-foreground">${(Number.parseFloat(item.unitPrice) * item.quantity).toFixed(2)}</p>
+                <p className="font-medium text-foreground">{formatIndianCurrency(Number.parseFloat(item.unitPrice) * item.quantity)}</p>
               </li>
             ))}
           </ul>
@@ -101,7 +102,7 @@ export default function OrderDetailPage({ order }: OrderDetailPageProps) {
 
           <div>
             <p className="text-sm text-muted-foreground">Total</p>
-            <p className="mt-1 text-xl font-bold text-foreground">${Number.parseFloat(order.total).toFixed(2)}</p>
+            <p className="mt-1 text-xl font-bold text-foreground">{formatIndianCurrency(order.total)}</p>
           </div>
 
           {order.shippingAddress && (

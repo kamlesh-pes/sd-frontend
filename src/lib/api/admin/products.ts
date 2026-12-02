@@ -6,7 +6,9 @@ export interface AdminProduct {
   name: string
   description?: string
   brand?: string
+  brandName?: string
   category?: string
+  categoryName?: string
   price?: string | number
   basePrice?: string | number
   effectivePrice?: string | number
@@ -29,6 +31,11 @@ export interface ProductPageResponse {
   size?: number
   totalPages?: number
   total?: number
+}
+
+export interface ListAdminProductsOptions {
+  page?: number
+  size?: number
 }
 
 export interface ProductPayload {
@@ -77,6 +84,8 @@ function normalizeProductPage(payload: unknown): ProductPageResponse {
 
   const normalizedItems = items.map((item) => ({
     ...item,
+    brand: item.brand ?? item.brandName,
+    category: item.category ?? item.categoryName,
     imageUrl: item.imageUrl ?? item.images?.thumbnail ?? item.images?.primary,
   }))
 
@@ -94,9 +103,29 @@ function normalizeProductPage(payload: unknown): ProductPageResponse {
   }
 }
 
-export async function listAdminProducts(): Promise<ProductPageResponse> {
-  const payload = await apiGet<unknown>(admin.products.list)
+export async function listAdminProducts(
+  { page = 0, size = 20 }: ListAdminProductsOptions = {}
+): Promise<ProductPageResponse> {
+  const params = new URLSearchParams()
+  if (page !== 0) params.set('page', String(page))
+  if (size !== 20) params.set('size', String(size))
+  const query = params.toString()
+  const endpoint = query ? `${admin.products.list}?${query}` : admin.products.list
+  const payload = await apiGet<unknown>(endpoint)
   return normalizeProductPage(payload)
+}
+
+export async function listAllAdminProducts(): Promise<AdminProduct[]> {
+  const size = 100
+  const firstPage = await listAdminProducts({ page: 0, size })
+  const totalPages = firstPage.totalPages ?? 1
+  const remainingPages = await Promise.all(
+    Array.from({ length: Math.max(0, totalPages - 1) }, (_, index) =>
+      listAdminProducts({ page: index + 1, size })
+    )
+  )
+
+  return [firstPage, ...remainingPages].flatMap((page) => page.items)
 }
 
 export async function getAdminProduct(id: string): Promise<AdminProduct | null> {

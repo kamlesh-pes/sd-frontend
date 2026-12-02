@@ -75,3 +75,7 @@ export const admin = {
   audit: '/admin/audit',
   supportRequests: '/admin/support-requests',
 }
+
+export const adminReports = {
+  orders: '/admin/reports/orders',
+}

@@ -27,6 +27,7 @@ describe('Admin product management integration', () => {
   })
 
   it('creates category and brand entries for the product selectors', async () => {
+    const user = userEvent.setup()
     const categories = [{ id: 'cat-electronics', name: 'Electronics', slug: 'electronics' }]
     const brands = [{ id: 'brand-acme', name: 'Acme', slug: 'acme' }]
     server.use(
@@ -50,22 +51,28 @@ describe('Admin product management integration', () => {
 
     render(<ProductManagementPage />)
 
-    await userEvent.type(screen.getByLabelText('Category name'), 'Home')
-    await userEvent.type(screen.getByLabelText('Slug', { selector: 'input#new-category-slug' }), 'home')
-    await userEvent.click(screen.getByRole('button', { name: 'Create category' }))
+    expect(screen.queryByLabelText(/Category name/)).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/Brand name/)).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Add category' }))
+    expect(screen.getByRole('dialog', { name: 'Add category' })).toBeInTheDocument()
+    await user.type(await screen.findByLabelText(/Category name/), 'Home')
+    await user.type(screen.getByLabelText(/Slug/, { selector: 'input#new-category-slug' }), 'home')
+    await user.click(screen.getByRole('button', { name: 'Create category' }))
     expect((await screen.findByRole('status')).textContent).toContain('Category created.')
 
-    await userEvent.type(screen.getByLabelText('Brand name'), 'Example Brand')
-    await userEvent.type(screen.getByLabelText('Slug', { selector: 'input#new-brand-slug' }), 'example-brand')
-    await userEvent.click(screen.getByRole('button', { name: 'Create brand' }))
+    await user.click(screen.getByRole('button', { name: 'Add brand' }))
+    await user.type(await screen.findByLabelText(/Brand name/), 'Example Brand')
+    await user.type(screen.getByLabelText(/Slug/, { selector: 'input#new-brand-slug' }), 'example-brand')
+    await user.click(screen.getByRole('button', { name: 'Create brand' }))
     expect((await screen.findByRole('status')).textContent).toContain('Brand created.')
 
     await userEvent.click(screen.getByRole('button', { name: /add product/i }))
     expect(await screen.findByRole('option', { name: 'Home' })).toBeTruthy()
     expect(screen.getByRole('option', { name: 'Example Brand' })).toBeTruthy()
-    await userEvent.selectOptions(screen.getByLabelText('Category'), screen.getByRole('option', { name: 'Home' }))
-    await userEvent.selectOptions(screen.getByLabelText('Brand'), screen.getByRole('option', { name: 'Example Brand' }))
-    expect((screen.getByLabelText('Category') as HTMLSelectElement).value).toBe('cat-home')
-    expect((screen.getByLabelText('Brand') as HTMLSelectElement).value).toBe('brand-example')
+    await user.selectOptions(screen.getByLabelText(/Category/), screen.getByRole('option', { name: 'Home' }))
+    await user.selectOptions(screen.getByLabelText(/Brand/), screen.getByRole('option', { name: 'Example Brand' }))
+    expect((screen.getByLabelText(/Category/) as HTMLSelectElement).value).toBe('cat-home')
+    expect((screen.getByLabelText(/Brand/) as HTMLSelectElement).value).toBe('brand-example')
   })
 })

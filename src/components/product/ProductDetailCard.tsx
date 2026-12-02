@@ -1,10 +1,13 @@
 import type { Product } from '../../lib/api/products'
+import { formatIndianCurrency } from '../../lib/money'
+import Button from '../ui/Button'
 
 interface ProductDetailCardProps {
   product: Product | null
   isLoading?: boolean
   onAddToCart?: () => void
   isPending?: boolean
+  error?: string | null
 }
 
 export function ProductDetailCard({
@@ -12,12 +15,13 @@ export function ProductDetailCard({
   isLoading = false,
   onAddToCart,
   isPending = false,
+  error,
 }: ProductDetailCardProps) {
   if (isLoading || !product) {
     return <div className="rounded-lg border border-border bg-card p-6 text-sm text-muted-foreground">Loading product...</div>
   }
 
-  const price = typeof product.price === 'number' ? `$${product.price.toFixed(2)}` : product.price ?? '$0.00'
+  const price = formatIndianCurrency(product.price ?? '0')
 
   return (
     <article className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
@@ -46,14 +50,20 @@ export function ProductDetailCard({
             {product.description ?? 'No description available for this product.'}
           </p>
 
-          <button
-            type="button"
-            onClick={onAddToCart}
-            disabled={isPending || (typeof product.stock === 'number' && product.stock <= 0)}
-            className="mt-6 inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {isPending ? 'Adding...' : 'Add to cart'}
-          </button>
+          {onAddToCart && (
+            <>
+              <Button
+                type="button"
+                size="sm"
+                onClick={onAddToCart}
+                disabled={isPending || (typeof product.stock === 'number' && product.stock <= 0)}
+                className="mt-6"
+              >
+                {isPending ? 'Adding...' : 'Add to cart'}
+              </Button>
+              {error && <p role="alert" className="mt-3 text-sm text-destructive">{error}</p>}
+            </>
+          )}
         </div>
       </div>
     </article>

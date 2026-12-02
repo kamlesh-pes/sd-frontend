@@ -20,6 +20,11 @@
   --radius-lg: 0.75rem;
   --shadow-sm: 0 1px 2px hsl(215 28% 17% / 0.06);
   --shadow-md: 0 8px 24px hsl(215 28% 17% / 0.08);
+  --button-primary-background: linear-gradient(100deg, #1e6bff 0%, #ff7a1a 100%);
+  --button-primary-foreground: #fff;
+  --button-primary-radius: 999px;
+  --button-primary-shadow: 0 6px 18px -6px rgba(30, 107, 255, 0.5);
+  --button-primary-hover-shadow: 0 8px 20px -6px rgba(30, 107, 255, 0.55);
 }
 
 html,
@@ -35,4 +40,27 @@ body {
 
 :focus-visible {
   @apply outline-none ring-2 ring-ring ring-offset-2;
+}
+
+.app-button-primary {
+  border-radius: var(--button-primary-radius);
+  background: var(--button-primary-background);
+  box-shadow: var(--button-primary-shadow);
+  color: var(--button-primary-foreground);
+  transition: transform 150ms ease, box-shadow 150ms ease;
+}
+
+.app-button-primary:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: var(--button-primary-hover-shadow);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-button-primary {
+    transition: none;
+  }
+
+  .app-button-primary:hover:not(:disabled) {
+    transform: none;
+  }
 }

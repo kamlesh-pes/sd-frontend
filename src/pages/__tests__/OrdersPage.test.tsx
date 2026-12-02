@@ -21,7 +21,7 @@ describe('OrdersPage', () => {
     expect(screen.getByText('Order history')).toBeInTheDocument()
     expect(screen.getByText('ord-1')).toBeInTheDocument()
     expect(screen.getByText('Packed')).toBeInTheDocument()
-    expect(screen.getByText('$179.98')).toBeInTheDocument()
+    expect(screen.getByText('₹179.98')).toBeInTheDocument()
   })
 })
 

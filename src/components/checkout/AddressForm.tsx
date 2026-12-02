@@ -1,9 +1,7 @@
 import Input from '../ui/Input'
 
 export interface ShippingAddress {
-  fullName: string
-  email: string
-  addressLine1: string
+  shippingAddress: string
   city: string
   state: string
   postalCode: string
@@ -12,18 +10,22 @@ export interface ShippingAddress {
 
 export interface AddressFormProps {
   address: ShippingAddress
+  // eslint-disable-next-line no-unused-vars
   onChange: (field: keyof ShippingAddress, value: string) => void
 }
 
 export default function AddressForm({ address, onChange }: AddressFormProps) {
-  const fields: Array<{ key: keyof ShippingAddress; label: string; type?: string; placeholder: string }> = [
-    { key: 'fullName', label: 'Full Name', placeholder: 'Ada Lovelace' },
-    { key: 'email', label: 'Email', type: 'email', placeholder: 'ada@example.com' },
-    { key: 'addressLine1', label: 'Address Line 1', placeholder: '123 Main St' },
-    { key: 'city', label: 'City', placeholder: 'Boston' },
-    { key: 'state', label: 'State', placeholder: 'MA' },
-    { key: 'postalCode', label: 'Postal Code', placeholder: '02116' },
-    { key: 'country', label: 'Country', placeholder: 'USA' },
+  const fields: Array<{
+    key: keyof ShippingAddress
+    label: string
+    placeholder: string
+    required?: boolean
+  }> = [
+    { key: 'shippingAddress', label: 'Shipping address', placeholder: '123 Example Street, Apartment 4' },
+    { key: 'city', label: 'City', placeholder: 'Bengaluru' },
+    { key: 'state', label: 'State (optional)', placeholder: 'Karnataka', required: false },
+    { key: 'postalCode', label: 'Postal code', placeholder: '560001' },
+    { key: 'country', label: 'Country', placeholder: 'India' },
   ]
 
   return (
@@ -31,14 +33,15 @@ export default function AddressForm({ address, onChange }: AddressFormProps) {
       <h2 className="text-xl font-semibold text-foreground">Shipping address</h2>
       <div className="grid gap-4 sm:grid-cols-2">
         {fields.map((field) => (
-          <div key={field.key} className={field.key === 'addressLine1' ? 'sm:col-span-2' : ''}>
+          <div key={field.key} className={field.key === 'shippingAddress' ? 'sm:col-span-2' : ''}>
             <Input
               id={`checkout-${field.key}`}
               label={field.label}
-              type={field.type ?? 'text'}
+              type="text"
               value={address[field.key]}
               onChange={(event) => onChange(field.key, event.target.value)}
               placeholder={field.placeholder}
+              required={field.required !== false}
             />
           </div>
         ))}

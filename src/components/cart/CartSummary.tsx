@@ -1,4 +1,5 @@
 import { guestCartStore } from '../../state/guestCart'
+import { formatIndianCurrency } from '../../lib/money'
 
 type CartSummaryProps = {
   className?: string
@@ -15,7 +16,7 @@ export function CartSummary({ className = '' }: CartSummaryProps) {
   return (
     <div className={className}>
       <p>Items: {itemCount}</p>
-      <p>Subtotal: ${subtotal.toFixed(2)}</p>
+      <p>Subtotal: {formatIndianCurrency(subtotal)}</p>
     </div>
   )
 }

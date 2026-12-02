@@ -12,3 +12,20 @@ export function parseMoneyToCents(value: string): number | null {
 export function formatCentsAsMoney(cents: number): string {
   return (cents / 100).toFixed(2)
 }
+
+export function formatIndianCurrency(value: string | number): string {
+  const numericValue = typeof value === 'number'
+    ? value
+    : Number.parseFloat(String(value).replace(/,/g, ''))
+
+  if (!Number.isFinite(numericValue)) {
+    return '₹0.00'
+  }
+
+  const formatted = new Intl.NumberFormat('en-IN', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(numericValue)
+
+  return `₹${formatted}`
+}

@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import App from '../App'
 import { server } from '../test/server'
+import { guestCartStore } from '../state/guestCart'
 
 function setAdminSession(role: string) {
   window.sessionStorage.setItem(
@@ -16,12 +17,47 @@ function setAdminSession(role: string) {
 beforeEach(() => {
   window.history.replaceState({}, '', '/')
   window.sessionStorage.clear()
+  guestCartStore.getState().clear()
 })
 
 it('renders the customer product page at the root route', () => {
   render(<App />)
   expect(screen.getByRole('heading', { name: 'Products' })).toBeInTheDocument()
   expect(screen.getByRole('textbox', { name: 'Search products' })).toBeInTheDocument()
+})
+
+it('opens the cart details page from the cart route', () => {
+  window.history.replaceState({}, '', '/cart')
+  guestCartStore.getState().addItem({
+    productId: 'product-1',
+    name: 'Laptop',
+    quantity: 1,
+    unitPrice: '899.00',
+  })
+
+  render(<App />)
+
+  expect(screen.getByRole('heading', { name: 'Your cart' })).toBeInTheDocument()
+  expect(screen.getByText('Laptop')).toBeInTheDocument()
+})
+
+it('preserves the cart and asks guests to log in before checkout', () => {
+  window.history.replaceState({}, '', '/checkout')
+  guestCartStore.getState().addItem({
+    productId: 'product-1',
+    name: 'Laptop',
+    quantity: 1,
+    unitPrice: '899.00',
+  })
+
+  render(<App />)
+
+  expect(screen.getByRole('heading', { name: 'Sign in to checkout' })).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Log in to continue' })).toHaveAttribute(
+    'href',
+    '/login?returnTo=%2Fcheckout'
+  )
+  expect(guestCartStore.getState().items).toHaveLength(1)
 })
 
 it('renders admin product management at its route', async () => {
@@ -50,7 +86,7 @@ it('denies customer access even when the editable session claims an admin role',
   expect(screen.queryByText('Inventory')).not.toBeInTheDocument()
 })
 
-it('renders the admin orders route after backend role verification', async () => {
+it('shows customer orders on the admin orders route after backend role verification', async () => {
   window.history.replaceState({}, '', '/admin/orders')
   setAdminSession('ROLE_CUSTOMER')
   server.use(
@@ -58,13 +94,29 @@ it('renders the admin orders route after backend role verification', async () =>
       HttpResponse.json({
         data: { id: 'user-1', email: 'admin@example.com', role: 'ROLE_ADMIN' },
       })
+    ),
+    http.get('/api/v1/admin/reports/orders', () =>
+      HttpResponse.json({
+        data: {
+          items: [{
+            orderId: 'order-123',
+            status: 'CONFIRMED',
+            createdAt: '2026-12-01T10:00:00Z',
+            total: '159.00',
+            itemCount: 2,
+          }],
+          page: 0,
+          size: 20,
+          total: 1,
+          totalPages: 1,
+        },
+      })
     )
   )
   render(<App />)
 
-  expect(await screen.findByRole('heading', { name: 'Orders' })).toBeInTheDocument()
-  expect(screen.queryByRole('textbox', { name: 'Search products' })).not.toBeInTheDocument()
-  expect(screen.getByText('Dashboard data is not connected yet.')).toBeInTheDocument()
+  expect(await screen.findByRole('row', { name: /order-123/i })).toHaveTextContent('CONFIRMED')
+  expect(screen.queryByText('Dashboard data is not connected yet.')).not.toBeInTheDocument()
 })
 
 it('clears the local session when the user logs out after admin access verification fails', async () => {
