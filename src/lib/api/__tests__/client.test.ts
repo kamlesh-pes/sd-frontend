@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { apiRequest, apiGet, apiPost, apiPatch, apiPut, apiDelete, ApiClientError } from '../client'
+import { authRequiredEvent } from '../../auth/session'
 
 // Mock fetch globally
 const mockFetch = vi.fn()
@@ -250,6 +251,62 @@ describe('API Client', () => {
   })
 
   describe('Error handling', () => {
+    it('clears the session and requests login navigation after a protected 401', async () => {
+      window.history.replaceState({}, '', '/admin/orders?status=PENDING')
+      window.sessionStorage.setItem(
+        'sd-auth-session',
+        JSON.stringify({ accessToken: 'expired-token', isAuthenticated: true })
+      )
+      const authRequiredHandler = vi.fn()
+      window.addEventListener(authRequiredEvent, authRequiredHandler, { once: true })
+      mockFetch.mockResolvedValueOnce({
+        ok: false,
+        status: 401,
+        json: async () => ({
+          error: {
+            code: 'UNAUTHORIZED',
+            message: 'Unauthorized',
+            correlationId: 'req-401',
+          },
+        }),
+        headers: new Headers(),
+      })
+
+      await expect(apiRequest('/admin/reports/orders')).rejects.toMatchObject({
+        code: 'UNAUTHORIZED',
+      })
+
+      expect(window.sessionStorage.getItem('sd-auth-session')).toBeNull()
+      expect(authRequiredHandler).toHaveBeenCalledTimes(1)
+      expect(authRequiredHandler.mock.calls[0][0]).toMatchObject({
+        detail: { returnTo: '/admin/orders?status=PENDING' },
+      })
+    })
+
+    it('keeps invalid login credentials on the login page', async () => {
+      const authRequiredHandler = vi.fn()
+      window.addEventListener(authRequiredEvent, authRequiredHandler, { once: true })
+      mockFetch.mockResolvedValueOnce({
+        ok: false,
+        status: 401,
+        json: async () => ({
+          error: {
+            code: 'INVALID_AUTH',
+            message: 'Invalid credentials',
+            correlationId: 'req-login',
+          },
+        }),
+        headers: new Headers(),
+      })
+
+      await expect(apiRequest('/auth/login', { method: 'POST' })).rejects.toMatchObject({
+        code: 'INVALID_AUTH',
+      })
+
+      expect(authRequiredHandler).not.toHaveBeenCalled()
+      window.removeEventListener(authRequiredEvent, authRequiredHandler)
+    })
+
     it('preserves API error code and message', async () => {
       const errorResponse = {
         error: {

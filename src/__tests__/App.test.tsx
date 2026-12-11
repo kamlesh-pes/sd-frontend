@@ -1,4 +1,5 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import App from '../App'
 import { server } from '../test/server'
@@ -24,6 +25,78 @@ it('renders the customer product page at the root route', () => {
   render(<App />)
   expect(screen.getByRole('heading', { name: 'Products' })).toBeInTheDocument()
   expect(screen.getByRole('textbox', { name: 'Search products' })).toBeInTheDocument()
+})
+
+it('shows order confirmation and customer order history on the orders route', async () => {
+  window.history.replaceState({ orderPlaced: true }, '', '/orders')
+  setAdminSession('ROLE_CUSTOMER')
+  server.use(
+    http.get('/api/v1/cart', () => HttpResponse.json({ data: { items: [] } })),
+    http.get('/api/v1/orders', () =>
+      HttpResponse.json({
+        data: {
+          items: [],
+          page: 0,
+          size: 20,
+          total: 0,
+          totalPages: 0,
+        },
+      })
+    )
+  )
+
+  render(<App />)
+
+  expect(await screen.findByRole('heading', { name: 'Order history' })).toBeInTheDocument()
+  expect(await screen.findByText('Order placed successfully.')).toBeInTheDocument()
+  expect(screen.getByText('No orders yet.')).toBeInTheDocument()
+})
+
+it('navigates to order history after successful checkout order creation', async () => {
+  window.history.replaceState({}, '', '/checkout')
+  window.localStorage.clear()
+  setAdminSession('ROLE_CUSTOMER')
+  server.use(
+    http.get('/api/v1/cart', () =>
+      HttpResponse.json({
+        data: {
+          items: [{ productId: 'p-1', name: 'Keyboard', quantity: 1, unitPrice: '79.00' }],
+        },
+      })
+    ),
+    http.post('/api/v1/orders', () => HttpResponse.json({ data: { id: 'ord-1' } }, { status: 201 })),
+    http.get('/api/v1/orders', () =>
+      HttpResponse.json({
+        data: {
+          items: [{
+            id: 'ord-1',
+            status: 'PENDING',
+            total: '79.00',
+            createdAt: '2026-12-05T12:00:00Z',
+            cancelEligible: true,
+          }],
+          page: 0,
+          size: 20,
+          total: 1,
+          totalPages: 1,
+        },
+      })
+    )
+  )
+  const user = userEvent.setup()
+
+  render(<App />)
+
+  await user.type(await screen.findByLabelText(/shipping address/i), '1 Main Street')
+  await user.type(screen.getByLabelText(/city/i), 'Bengaluru')
+  await user.type(screen.getByLabelText(/state/i), 'Karnataka')
+  await user.type(screen.getByLabelText(/postal code/i), '560001')
+  await user.type(screen.getByLabelText(/country/i), 'India')
+  await user.click(screen.getByRole('button', { name: /place order/i }))
+
+  expect(await screen.findByRole('heading', { name: 'Order history' })).toBeInTheDocument()
+  expect(await screen.findByText('Order placed successfully.')).toBeInTheDocument()
+  expect(await screen.findByText('ord-1')).toBeInTheDocument()
 })
 
 it('opens the cart details page from the cart route', () => {
@@ -58,6 +131,30 @@ it('preserves the cart and asks guests to log in before checkout', () => {
     '/login?returnTo=%2Fcheckout'
   )
   expect(guestCartStore.getState().items).toHaveLength(1)
+})
+
+it('navigates to login with the current route when a protected API returns 401', async () => {
+  window.history.replaceState({}, '', '/admin/orders?status=PENDING')
+  setAdminSession('ROLE_ADMIN')
+  server.use(
+    http.get('/api/v1/auth/me', () =>
+      HttpResponse.json({
+        data: { id: 'user-1', email: 'admin@example.com', role: 'ROLE_ADMIN' },
+      })
+    ),
+    http.get('/api/v1/admin/reports/orders', () =>
+      HttpResponse.json(
+        { error: { code: 'UNAUTHORIZED', message: 'Unauthorized', correlationId: 'test-401' } },
+        { status: 401 }
+      )
+    )
+  )
+
+  render(<App />)
+
+  expect(await screen.findByRole('heading', { name: 'Log in' })).toBeInTheDocument()
+  expect(window.location.pathname).toBe('/login')
+  expect(new URLSearchParams(window.location.search).get('returnTo')).toBe('/admin/orders?status=PENDING')
 })
 
 it('renders admin product management at its route', async () => {
@@ -119,32 +216,20 @@ it('shows customer orders on the admin orders route after backend role verificat
   expect(screen.queryByText('Dashboard data is not connected yet.')).not.toBeInTheDocument()
 })
 
-it('clears the local session when the user logs out after admin access verification fails', async () => {
-  window.history.replaceState({}, '', '/admin/products')
+it('redirects to login with the current admin route when admin access verification fails', async () => {
+  window.history.replaceState({}, '', '/admin/products?view=inventory')
   setAdminSession('ROLE_ADMIN')
   server.use(
     http.get('/api/v1/auth/me', () =>
       HttpResponse.json(
-        { error: { code: 'UNAUTHORIZED', message: 'Unauthorized', correlationId: 'test' } },
-        { status: 401 }
+        { error: { code: 'SERVICE_UNAVAILABLE', message: 'Verification unavailable', correlationId: 'test' } },
+        { status: 503 }
       )
-    ),
-    http.post(
-      '/api/v1/auth/logout',
-      () =>
-        HttpResponse.json(
-          { error: { code: 'NETWORK_ERROR', message: 'Logout unavailable', correlationId: 'test' } },
-          { status: 503 }
-        )
     )
   )
   render(<App />)
 
-  expect(await screen.findByText(/unable to verify admin access/i)).toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: 'Log out' }))
-
-  await waitFor(() => {
-    expect(window.sessionStorage.getItem('sd-auth-session')).toBeNull()
-    expect(screen.getByRole('link', { name: 'Log in to continue' })).toBeInTheDocument()
-  })
+  expect(await screen.findByRole('heading', { name: 'Log in' })).toBeInTheDocument()
+  expect(window.location.pathname).toBe('/login')
+  expect(new URLSearchParams(window.location.search).get('returnTo')).toBe('/admin/products?view=inventory')
 })

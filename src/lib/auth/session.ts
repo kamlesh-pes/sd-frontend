@@ -1,5 +1,6 @@
 export const sessionStorageKey = 'sd-auth-session'
 export const authSessionChangeEvent = 'sd-auth-session-change'
+export const authRequiredEvent = 'sd-auth-required'
 
 export interface AuthUser {
   id?: string

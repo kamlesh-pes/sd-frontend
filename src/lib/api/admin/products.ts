@@ -12,6 +12,8 @@ export interface AdminProduct {
   price?: string | number
   basePrice?: string | number
   effectivePrice?: string | number
+  shippingPrice?: string | number
+  taxPercentage?: string | number
   stock?: number
   sku?: string
   discount?: number
@@ -36,6 +38,7 @@ export interface ProductPageResponse {
 export interface ListAdminProductsOptions {
   page?: number
   size?: number
+  query?: string
 }
 
 export interface ProductPayload {
@@ -45,6 +48,8 @@ export interface ProductPayload {
   categoryId: string
   brandId: string
   basePrice: number
+  shippingPrice: string
+  taxPercentage: number
   discountType?: 'PERCENTAGE' | 'FIXED'
   discountValue?: number
   discountStartsAt?: string
@@ -61,6 +66,8 @@ export interface ProductCreateRequest {
   categoryId: string
   brandId: string
   basePrice: number
+  shippingPrice: string
+  taxPercentage: number
   discountType?: 'PERCENTAGE' | 'FIXED'
   discountValue?: number
   stock?: number
@@ -104,28 +111,17 @@ function normalizeProductPage(payload: unknown): ProductPageResponse {
 }
 
 export async function listAdminProducts(
-  { page = 0, size = 20 }: ListAdminProductsOptions = {}
+  { page = 0, size = 20, query }: ListAdminProductsOptions = {}
 ): Promise<ProductPageResponse> {
   const params = new URLSearchParams()
   if (page !== 0) params.set('page', String(page))
   if (size !== 20) params.set('size', String(size))
-  const query = params.toString()
-  const endpoint = query ? `${admin.products.list}?${query}` : admin.products.list
+  const cleanQuery = query?.trim()
+  if (cleanQuery) params.set('query', cleanQuery)
+  const queryString = params.toString()
+  const endpoint = queryString ? `${admin.products.list}?${queryString}` : admin.products.list
   const payload = await apiGet<unknown>(endpoint)
   return normalizeProductPage(payload)
-}
-
-export async function listAllAdminProducts(): Promise<AdminProduct[]> {
-  const size = 100
-  const firstPage = await listAdminProducts({ page: 0, size })
-  const totalPages = firstPage.totalPages ?? 1
-  const remainingPages = await Promise.all(
-    Array.from({ length: Math.max(0, totalPages - 1) }, (_, index) =>
-      listAdminProducts({ page: index + 1, size })
-    )
-  )
-
-  return [firstPage, ...remainingPages].flatMap((page) => page.items)
 }
 
 export async function getAdminProduct(id: string): Promise<AdminProduct | null> {

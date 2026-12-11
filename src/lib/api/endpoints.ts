@@ -70,6 +70,7 @@ export const admin = {
   orders: {
     list: '/admin/orders',
     get: (id: string) => `/admin/orders/${id}`,
+    updateStatus: (id: string) => `/admin/orders/${id}/status`,
   },
   reports: '/admin/reports',
   audit: '/admin/audit',

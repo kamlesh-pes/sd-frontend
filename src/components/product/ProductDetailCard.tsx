@@ -43,7 +43,11 @@ export function ProductDetailCard({
 
           <div className="mt-6 flex items-center gap-4">
             <span className="text-2xl font-semibold text-foreground">{price}</span>
-            <span className="text-sm text-muted-foreground">{product.stock ?? 0} in stock</span>
+            {typeof product.stock === 'number' && (
+              <span className="text-sm text-muted-foreground">
+                {product.stock <= 0 ? 'Out of stock' : `${product.stock} in stock`}
+              </span>
+            )}
           </div>
 
           <p className="mt-5 text-sm leading-6 text-muted-foreground">

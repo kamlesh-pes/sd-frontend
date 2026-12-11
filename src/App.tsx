@@ -6,8 +6,9 @@ import AdminAccessGate from './pages/admin/AdminAccessGate'
 import LoginPage from './pages/LoginPage'
 import CartPage from './pages/CartPage'
 import CheckoutPage from './pages/CheckoutPage'
+import OrdersPage from './pages/OrdersPage'
 import { queryClient } from './lib/queryClient'
-import { authSessionChangeEvent, getSession, hasAdminRole } from './lib/auth/session'
+import { authRequiredEvent, authSessionChangeEvent, getSession, hasAdminRole } from './lib/auth/session'
 import SiteHeader from './components/layout/SiteHeader'
 import SiteFooter from './components/layout/SiteFooter'
 
@@ -19,15 +20,33 @@ export default function App() {
     const updatePathname = () => setPathname(window.location.pathname.replace(/\/+$/, '') || '/')
     window.addEventListener('popstate', updatePathname)
     const updateAuth = () => setAuthRevision((revision) => revision + 1)
+    const handleAuthRequired = (event: Event) => {
+      const detail = (event as CustomEvent<{ returnTo?: unknown }>).detail
+      const requestedPath = typeof detail?.returnTo === 'string' ? detail.returnTo : '/'
+      const returnTo =
+        requestedPath.startsWith('/')
+        && !requestedPath.startsWith('//')
+        && !requestedPath.includes('\\')
+        && !requestedPath.startsWith('/login')
+          ? requestedPath
+          : '/'
+      const query = new URLSearchParams({ returnTo })
+      const loginPath = `/login?${query.toString()}`
+      window.history.replaceState({}, '', loginPath)
+      setPathname('/login')
+    }
+
     window.addEventListener(authSessionChangeEvent, updateAuth)
+    window.addEventListener(authRequiredEvent, handleAuthRequired)
     return () => {
       window.removeEventListener('popstate', updatePathname)
       window.removeEventListener(authSessionChangeEvent, updateAuth)
+      window.removeEventListener(authRequiredEvent, handleAuthRequired)
     }
   }, [])
 
-  const navigate = (path: string) => {
-    window.history.pushState({}, '', path)
+  const navigate = (path: string, state: Record<string, unknown> = {}) => {
+    window.history.pushState(state, '', path)
     setPathname(window.location.pathname.replace(/\/+$/, '') || '/')
   }
 
@@ -46,7 +65,7 @@ export default function App() {
         <CartPage />
       ) : pathname === '/checkout' ? (
         session.isAuthenticated && !hasAdminRole(session.user) ? (
-          <CheckoutPage />
+          <CheckoutPage onOrderPlaced={() => navigate('/orders', { orderPlaced: true })} />
         ) : session.isAuthenticated ? (
           <main className="mx-auto max-w-4xl p-6">
             <h1 className="text-2xl font-bold text-foreground">Checkout unavailable</h1>
@@ -60,6 +79,26 @@ export default function App() {
             <a
               className="mt-4 inline-block text-primary underline"
               href="/login?returnTo=%2Fcheckout"
+            >
+              Log in to continue
+            </a>
+          </main>
+        )
+      ) : pathname === '/orders' ? (
+        session.isAuthenticated && !hasAdminRole(session.user) ? (
+          <OrdersPage showConfirmation={window.history.state?.orderPlaced === true} />
+        ) : session.isAuthenticated ? (
+          <main className="mx-auto max-w-4xl p-6">
+            <h1 className="text-2xl font-bold text-foreground">Orders unavailable</h1>
+            <p className="mt-2 text-muted-foreground">Order history is only available to customers.</p>
+            <a className="mt-4 inline-block text-primary underline" href="/">Return to products</a>
+          </main>
+        ) : (
+          <main className="mx-auto max-w-4xl p-6">
+            <h1 className="text-2xl font-bold text-foreground">Sign in to view your orders</h1>
+            <a
+              className="mt-4 inline-block text-primary underline"
+              href="/login?returnTo=%2Forders"
             >
               Log in to continue
             </a>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import Button from '../../../components/ui/Button'
 import Card, { CardBody, CardHeader, CardTitle } from '../../../components/ui/Card'
 import { ProductForm, type ProductFormValues } from '../../../components/admin/ProductForm'
@@ -13,7 +13,6 @@ import {
 import {
   createAdminProduct,
   deleteAdminProduct,
-  listAllAdminProducts,
   listAdminProducts,
   updateAdminProduct,
   updateProductDiscount,
@@ -67,7 +66,6 @@ function getProductPromotion(values: ProductFormValues) {
 
 export function ProductManagementPage() {
   const [products, setProducts] = useState<AdminProduct[]>([])
-  const [searchCatalog, setSearchCatalog] = useState<AdminProduct[] | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [searchTerm, setSearchTerm] = useState('')
@@ -82,105 +80,40 @@ export function ProductManagementPage() {
   const [catalogError, setCatalogError] = useState<string | null>(null)
   const [catalogMessage, setCatalogMessage] = useState<string | null>(null)
   const [catalogFormType, setCatalogFormType] = useState<'categories' | 'brands' | null>(null)
-  const hasSearched = useRef(false)
+  const [refresh, setRefresh] = useState(0)
 
   const selectedProduct = useMemo(
-    () => products.find((product) => product.id === selectedProductId)
-      ?? searchCatalog?.find((product) => product.id === selectedProductId)
-      ?? null,
-    [products, searchCatalog, selectedProductId]
+    () => products.find((product) => product.id === selectedProductId) ?? null,
+    [products, selectedProductId]
   )
 
-  const matchingProducts = useMemo(() => {
-    if (!debouncedSearchTerm || !searchCatalog) {
-      return null
-    }
-
-    const query = debouncedSearchTerm.toLocaleLowerCase()
-    return searchCatalog.filter((product) =>
-      [product.name, product.sku, product.brand, product.category]
-        .some((value) => typeof value === 'string' && value.toLocaleLowerCase().includes(query))
-    )
-  }, [debouncedSearchTerm, searchCatalog])
-
-  const visibleProducts = matchingProducts
-    ? matchingProducts.slice(page * productsPerPage, (page + 1) * productsPerPage)
-    : products
-  const visibleTotalProducts = matchingProducts ? matchingProducts.length : totalProducts
-  const visibleTotalPages = matchingProducts
-    ? Math.max(1, Math.ceil(matchingProducts.length / productsPerPage))
-    : totalPages
-  const rangeStart = visibleProducts.length ? page * productsPerPage + 1 : 0
-  const rangeEnd = Math.min(page * productsPerPage + visibleProducts.length, visibleTotalProducts)
-
-  useEffect(() => {
-    if (matchingProducts) {
-      const lastPage = Math.max(0, Math.ceil(matchingProducts.length / productsPerPage) - 1)
-      setPage((current) => Math.min(current, lastPage))
-    }
-  }, [matchingProducts])
-
-  const loadProducts = useCallback(async (pageNumber = 0) => {
-    setIsLoading(true)
-    setError(null)
-
-    try {
-      const data = await listAdminProducts({ page: pageNumber, size: productsPerPage })
-      setProducts(data.items)
-      setPage(data.page ?? pageNumber)
-      setTotalPages(data.totalPages ?? 1)
-      setTotalProducts(data.total ?? data.items.length)
-    } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : 'Unable to load products.')
-    } finally {
-      setIsLoading(false)
-    }
-  }, [])
-
-  useEffect(() => {
-    void loadProducts(0)
-    void Promise.all([listAdminCatalog('categories'), listAdminCatalog('brands')])
-      .then(([loadedCategories, loadedBrands]) => {
-        setCategories(loadedCategories)
-        setBrands(loadedBrands)
-      })
-      .catch((loadError: unknown) => {
-        setCatalogError(loadError instanceof Error ? loadError.message : 'Unable to load categories and brands.')
-      })
-  }, [loadProducts])
-
-  useEffect(() => {
-    const timeout = window.setTimeout(() => setDebouncedSearchTerm(searchTerm.trim()), 250)
-    return () => window.clearTimeout(timeout)
-  }, [searchTerm])
+  const visibleProducts = products
+  const visibleTotalProducts = totalProducts
+  const visibleTotalPages = totalPages
+  const rangeStart = products.length ? page * productsPerPage + 1 : 0
+  const rangeEnd = Math.min(page * productsPerPage + products.length, visibleTotalProducts)
 
   useEffect(() => {
     let active = true
-
-    if (!debouncedSearchTerm) {
-      setSearchCatalog(null)
-      if (hasSearched.current) {
-        hasSearched.current = false
-        void loadProducts(0)
-      }
-      return () => {
-        active = false
-      }
-    }
-
-    hasSearched.current = true
-    setPage(0)
     setIsLoading(true)
     setError(null)
-    void listAllAdminProducts()
-      .then((allProducts) => {
+
+    void listAdminProducts({
+      page,
+      size: productsPerPage,
+      ...(debouncedSearchTerm ? { query: debouncedSearchTerm } : {}),
+    })
+      .then((data) => {
         if (active) {
-          setSearchCatalog(allProducts)
+          setProducts(data.items)
+          setPage(data.page ?? page)
+          setTotalPages(data.totalPages ?? 1)
+          setTotalProducts(data.total ?? data.items.length)
         }
       })
       .catch((loadError: unknown) => {
         if (active) {
-          setError(loadError instanceof Error ? loadError.message : 'Unable to search products.')
+          setError(loadError instanceof Error ? loadError.message : 'Unable to load products.')
         }
       })
       .finally(() => {
@@ -192,7 +125,23 @@ export function ProductManagementPage() {
     return () => {
       active = false
     }
-  }, [debouncedSearchTerm, loadProducts])
+  }, [debouncedSearchTerm, page, refresh])
+
+  useEffect(() => {
+    void Promise.all([listAdminCatalog('categories'), listAdminCatalog('brands')])
+      .then(([loadedCategories, loadedBrands]) => {
+        setCategories(loadedCategories)
+        setBrands(loadedBrands)
+      })
+      .catch((loadError: unknown) => {
+        setCatalogError(loadError instanceof Error ? loadError.message : 'Unable to load categories and brands.')
+      })
+  }, [])
+
+  useEffect(() => {
+    const timeout = window.setTimeout(() => setDebouncedSearchTerm(searchTerm.trim()), 250)
+    return () => window.clearTimeout(timeout)
+  }, [searchTerm])
 
   const createCatalogItem = async (
     type: 'categories' | 'brands',
@@ -217,7 +166,6 @@ export function ProductManagementPage() {
 
   const createOrUpdateProduct = async (values: ProductFormValues) => {
     try {
-      const isUpdate = Boolean(values.id)
       const payload = {
         sku: values.sku?.trim() ?? '',
         name: values.name.trim(),
@@ -225,33 +173,22 @@ export function ProductManagementPage() {
         categoryId: values.categoryId,
         brandId: values.brandId,
         basePrice: Number(values.price),
+        shippingPrice: values.shippingPrice.trim(),
+        taxPercentage: Number(values.taxPercentage),
         stock: Number(values.stock || 0),
         ...getProductPromotion(values),
         active: true,
       }
       if (values.id) {
-        const updated = await updateAdminProduct(values.id, payload, values.image)
-        setProducts((current) =>
-          current.map((product) => (product.id === updated.id ? { ...product, ...updated } : product))
-        )
-        setSearchCatalog((current) => current?.map(
-          (product) => (product.id === updated.id ? { ...product, ...updated } : product)
-        ) ?? null)
+        await updateAdminProduct(values.id, payload, values.image)
       } else {
-        const created = await createAdminProduct(payload, values.image)
-        if (debouncedSearchTerm) {
-          setSearchCatalog((current) => current ? [created, ...current] : current)
-        } else {
-          await loadProducts(0)
-        }
+        await createAdminProduct(payload, values.image)
       }
 
       setSelectedProductId(null)
       setIsCreating(false)
       setError(null)
-      if (isUpdate && !debouncedSearchTerm) {
-        await loadProducts(page)
-      }
+      setRefresh((current) => current + 1)
     } catch (submitError) {
       setError(submitError instanceof Error ? submitError.message : 'Unable to save product.')
     }
@@ -260,11 +197,10 @@ export function ProductManagementPage() {
   const handleDelete = async (id: string) => {
     try {
       await deleteAdminProduct(id)
-      if (debouncedSearchTerm) {
-        setSearchCatalog((current) => current?.filter((product) => product.id !== id) ?? null)
+      if (products.length === 1 && page > 0) {
+        setPage((current) => current - 1)
       } else {
-        const nextPage = products.length === 1 && page > 0 ? page - 1 : page
-        await loadProducts(nextPage)
+        setRefresh((current) => current + 1)
       }
       if (selectedProductId === id) {
         setSelectedProductId(null)
@@ -278,9 +214,6 @@ export function ProductManagementPage() {
     try {
       const updated = await updateProductStock(id, stock)
       setProducts((current) => current.map((product) => (product.id === updated.id ? { ...product, ...updated } : product)))
-      setSearchCatalog((current) => current?.map(
-        (product) => (product.id === updated.id ? { ...product, ...updated } : product)
-      ) ?? null)
       setError(null)
     } catch (submitError) {
       setError(submitError instanceof Error ? submitError.message : 'Unable to update stock.')
@@ -291,9 +224,6 @@ export function ProductManagementPage() {
     try {
       const updated = await updateProductDiscount(id, discount)
       setProducts((current) => current.map((product) => (product.id === updated.id ? { ...product, ...updated } : product)))
-      setSearchCatalog((current) => current?.map(
-        (product) => (product.id === updated.id ? { ...product, ...updated } : product)
-      ) ?? null)
       setError(null)
     } catch (submitError) {
       setError(submitError instanceof Error ? submitError.message : 'Unable to update discount.')
@@ -392,6 +322,8 @@ export function ProductManagementPage() {
                       ?? selectedProduct.effectivePrice
                       ?? '0'
                     ),
+                    shippingPrice: String(selectedProduct.shippingPrice ?? '0'),
+                    taxPercentage: String(selectedProduct.taxPercentage ?? '18'),
                     stock: String(selectedProduct.stock ?? 0),
                     discount: selectedProduct.discountType === 'FIXED'
                       ? ''
@@ -524,13 +456,7 @@ export function ProductManagementPage() {
                     variant="secondary"
                     size="sm"
                     disabled={page === 0}
-                    onClick={() => {
-                      if (matchingProducts) {
-                        setPage((current) => current - 1)
-                      } else {
-                        void loadProducts(page - 1)
-                      }
-                    }}
+                    onClick={() => setPage((current) => Math.max(0, current - 1))}
                   >
                     Previous
                   </Button>
@@ -542,13 +468,7 @@ export function ProductManagementPage() {
                     variant="secondary"
                     size="sm"
                     disabled={page >= visibleTotalPages - 1}
-                    onClick={() => {
-                      if (matchingProducts) {
-                        setPage((current) => current + 1)
-                      } else {
-                        void loadProducts(page + 1)
-                      }
-                    }}
+                    onClick={() => setPage((current) => Math.min(visibleTotalPages - 1, current + 1))}
                   >
                     Next
                   </Button>

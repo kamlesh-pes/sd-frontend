@@ -76,6 +76,7 @@ describe('Endpoints', () => {
     it('exports admin order endpoints', () => {
       expect(admin.orders.list).toBe('/admin/orders')
       expect(admin.orders.get('order-1')).toBe('/admin/orders/order-1')
+      expect(admin.orders.updateStatus('order-1')).toBe('/admin/orders/order-1/status')
     })
 
     it('exports admin utility endpoints', () => {

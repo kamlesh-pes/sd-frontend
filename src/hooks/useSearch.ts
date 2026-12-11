@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { fetchProducts, ProductPageResponse, searchProducts } from '../lib/api/products'
 
+const MIN_SEARCH_LENGTH = 3
+const DEFAULT_SEARCH_DEBOUNCE_MS = 500
+
 export interface UseSearchOptions {
   query: string
   category?: string
@@ -15,10 +18,14 @@ export function useSearch({
   category = 'all',
   page = 0,
   size = 20,
-  debounceMs = 250,
+  debounceMs = DEFAULT_SEARCH_DEBOUNCE_MS,
 }: UseSearchOptions) {
   const normalizedQuery = query.trim()
   const [debouncedQuery, setDebouncedQuery] = useState(normalizedQuery)
+  const activeQuery =
+    normalizedQuery.length >= MIN_SEARCH_LENGTH && debouncedQuery.length >= MIN_SEARCH_LENGTH
+      ? debouncedQuery
+      : ''
 
   useEffect(() => {
     const timeout = window.setTimeout(() => {
@@ -29,13 +36,13 @@ export function useSearch({
   }, [normalizedQuery, debounceMs])
 
   const result = useQuery<ProductPageResponse>({
-    queryKey: ['products', { query: debouncedQuery, category, page, size }],
+    queryKey: ['products', { query: activeQuery, category, page, size }],
     queryFn: async () => {
-      if (!debouncedQuery) {
+      if (!activeQuery) {
         return fetchProducts({ category, page, size })
       }
 
-      return searchProducts({ query: debouncedQuery, category, page, size })
+      return searchProducts({ query: activeQuery, category, page, size })
     },
     staleTime: 30_000,
   })

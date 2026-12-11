@@ -12,6 +12,7 @@ export interface Product {
   price?: string | number
   basePrice?: string | number
   effectivePrice?: string | number
+  shippingPrice?: string | number
   imageUrl?: string
   images?: {
     primary?: string
@@ -55,6 +56,24 @@ function normalizeProduct(product: Product): Product {
   }
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null
+}
+
+function normalizeProductDetails(payload: unknown): Product {
+  if (!isRecord(payload)) {
+    throw new Error('The product response was invalid.')
+  }
+
+  const data = isRecord(payload.data) ? payload.data : payload
+  const product = isRecord(data.product) ? data.product : data
+  if (typeof product.id !== 'string' || typeof product.name !== 'string') {
+    throw new Error('The product response was invalid.')
+  }
+
+  return normalizeProduct(product as Product)
+}
+
 function normalizeProductPage(payload: unknown): ProductPageResponse {
   const response = (payload ?? {}) as Record<string, unknown>
   const data =
@@ -87,6 +106,11 @@ function normalizeProductPage(payload: unknown): ProductPageResponse {
 
 function normalizeCategory(value: string): string {
   return value.trim().toLocaleLowerCase().replace(/[^a-z0-9]/g, '')
+}
+
+export async function fetchProduct(id: string): Promise<Product> {
+  const data = await apiGet<unknown>(products.get(id))
+  return normalizeProductDetails(data)
 }
 
 export async function fetchProducts(options: FetchProductsOptions = {}): Promise<ProductPageResponse> {

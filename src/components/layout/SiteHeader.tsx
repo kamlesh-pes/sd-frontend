@@ -1,13 +1,23 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { useAuth } from '../../hooks/useAuth'
 import { useCustomerCart } from '../../hooks/useCustomerCart'
 import { hasAdminRole } from '../../lib/auth/session'
+import { useAppStore } from '../../state/store'
 import './SiteHeader.css'
 
 export function SiteHeader() {
   const [menuOpen, setMenuOpen] = useState(false)
   const { user, isAuthenticated, logout } = useAuth()
+  const { searchQuery, setSearchQuery } = useAppStore()
   const isAdmin = hasAdminRole(user)
+  const ordersHref = isAdmin ? '/admin/orders' : '/orders'
+  const profileName = [
+    user?.username,
+    user?.name,
+    user?.firstName,
+    typeof user?.email === 'string' ? user.email.split('@')[0] : null,
+  ].find((value): value is string => typeof value === 'string' && value.trim().length > 0)?.trim() ?? ''
+  const profileInitials = profileName.slice(0, 2).toUpperCase() || 'U'
   const { itemCount, refreshServerCart } = useCustomerCart(isAuthenticated, isAdmin)
 
   useEffect(() => {
@@ -20,12 +30,12 @@ export function SiteHeader() {
     return () => window.removeEventListener('sahastra-cart-changed', refreshCart)
   }, [isAuthenticated, isAdmin, refreshServerCart])
 
-  const openSearch = () => {
+  const submitSearch = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
     if (window.location.pathname !== '/') {
-      window.location.href = '/?focusSearch=1'
-      return
+      window.history.pushState({}, '', '/')
+      window.dispatchEvent(new PopStateEvent('popstate'))
     }
-    window.dispatchEvent(new CustomEvent('sahastra-focus-search'))
   }
 
   return (
@@ -41,23 +51,25 @@ export function SiteHeader() {
           </div>
         </a>
 
+        <form role="search" className="site-header__search" onSubmit={submitSearch}>
+          <input
+            type="text"
+            aria-label="Search products"
+            value={searchQuery}
+            onChange={(event) => setSearchQuery(event.target.value)}
+            placeholder="Search products"
+            className="site-header__search-input"
+          />
+          <button type="submit" className="site-header__search-button" aria-label="Submit product search">
+            <span aria-hidden="true">🔍</span>
+          </button>
+        </form>
+
         <nav aria-label="Primary" className="site-header__links">
-          <a href="/#categories">Categories</a>
-          <a href="/#products">Shop</a>
-          <a href="/#why">Why Us</a>
-          <a href="/#contact">Contact</a>
+          {isAuthenticated ? <a href={ordersHref}>Orders</a> : <a href="/#contact">Contact</a>}
         </nav>
 
         <div className="site-header__actions">
-          <button
-            type="button"
-            className="site-header__icon-button"
-            aria-label="Search"
-            onClick={openSearch}
-          >
-            <span aria-hidden="true">🔍</span>
-          </button>
-
           {!isAdmin && (
             <a
               href="/cart"
@@ -91,12 +103,15 @@ export function SiteHeader() {
             </a>
           )}
 
-          <a
-            href="/#products"
-            className="site-header__shop-button app-button-primary"
-          >
-            Shop now
-          </a>
+          {isAuthenticated && (
+            <span
+              className="site-header__user-avatar"
+              role="img"
+              aria-label={`Account profile: ${profileInitials}`}
+            >
+              {profileInitials}
+            </span>
+          )}
 
           <button
             type="button"
@@ -112,10 +127,11 @@ export function SiteHeader() {
 
       {menuOpen && (
         <nav aria-label="Mobile primary" className="site-header__mobile-links">
-          <a href="/#categories" onClick={() => setMenuOpen(false)}>Categories</a>
-          <a href="/#products" onClick={() => setMenuOpen(false)}>Shop</a>
-          <a href="/#why" onClick={() => setMenuOpen(false)}>Why Us</a>
-          <a href="/#contact" onClick={() => setMenuOpen(false)}>Contact</a>
+          {isAuthenticated ? (
+            <a href={ordersHref} onClick={() => setMenuOpen(false)}>Orders</a>
+          ) : (
+            <a href="/#contact" onClick={() => setMenuOpen(false)}>Contact</a>
+          )}
           {isAuthenticated ? (
             <button type="button" onClick={() => void logout()}>
               Log out

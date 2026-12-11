@@ -1,7 +1,29 @@
 import { ApiClientError, ErrorResponse, RequestOptions } from './types'
-import { getAccessToken } from '../auth/session'
+import { authRequiredEvent, clearSession, getAccessToken } from '../auth/session'
 
 const API_BASE_URL = '/api/v1'
+const publicAuthEndpoints = new Set([
+  '/auth/login',
+  '/auth/register',
+  '/auth/verify-otp',
+  '/auth/request-password-reset',
+  '/auth/reset-password',
+])
+
+function handleUnauthorized(endpoint: string): void {
+  const endpointPath = endpoint.split('?')[0]
+  if (publicAuthEndpoints.has(endpointPath)) {
+    return
+  }
+
+  clearSession()
+  if (window.location.pathname === '/login') {
+    return
+  }
+
+  const returnTo = `${window.location.pathname}${window.location.search}${window.location.hash}`
+  window.dispatchEvent(new CustomEvent(authRequiredEvent, { detail: { returnTo } }))
+}
 
 /**
  * Parse error response according to API contract
@@ -62,6 +84,10 @@ export async function apiRequest<T>(
 
     // Handle non-2xx responses
     if (!response.ok) {
+      if (response.status === 401) {
+        handleUnauthorized(endpoint)
+      }
+
       if (!skipErrorParsing) {
         throw parseErrorResponse(response, body)
       }

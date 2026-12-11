@@ -54,6 +54,31 @@ describe('ProductsPage', () => {
     )
   }
 
+  it('shows product skeletons until the API responds', async () => {
+    let releaseProducts: (() => void) | undefined
+    mockFetch.mockImplementation(() => new Promise((resolve) => {
+      releaseProducts = () => resolve({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          items: [{ id: 'p1', name: 'Laptop Pro', price: '1499.00' }],
+          totalPages: 1,
+          page: 0,
+        }),
+        headers: new Headers(),
+      })
+    }))
+
+    renderProductsPage()
+
+    expect(screen.getByRole('status', { name: 'Loading products' })).toBeInTheDocument()
+    await waitFor(() => expect(releaseProducts).toBeDefined())
+    releaseProducts?.()
+
+    expect(await screen.findByText('Laptop Pro')).toBeInTheDocument()
+    expect(screen.queryByRole('status', { name: 'Loading products' })).not.toBeInTheDocument()
+  })
+
   it('renders products fetched from the API and supports search input', async () => {
     renderProductsPage()
 
@@ -97,7 +122,7 @@ describe('ProductsPage', () => {
       )
     })
 
-    expect(screen.getByText('electronics')).toBeInTheDocument()
+    expect(screen.queryByText('electronics')).not.toBeInTheDocument()
     expect(screen.getByText('BrandX')).toBeInTheDocument()
     expect(screen.getByRole('img', { name: 'Laptop Pro' })).toHaveAttribute(
       'src',
@@ -240,5 +265,40 @@ describe('ProductsPage', () => {
     expect(screen.queryByRole('link', { name: /cart/i })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Add .* to cart/ })).not.toBeInTheDocument()
     expect(mockFetch).not.toHaveBeenCalledWith('/api/v1/cart', expect.anything())
+  })
+
+  it('paginates product results from the server', async () => {
+    const user = userEvent.setup()
+    mockFetch.mockImplementation(async (input: string) => {
+      const requestUrl = new URL(String(input), window.location.origin)
+      const page = Number(requestUrl.searchParams.get('page') ?? 0)
+
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          items: [{
+            id: `p${page + 1}`,
+            name: page === 0 ? 'Page One Product' : 'Page Two Product',
+            category: 'electronics',
+            price: '10.00',
+          }],
+          totalPages: 2,
+          total: 21,
+          page,
+        }),
+        headers: new Headers(),
+      }
+    })
+    renderProductsPage()
+
+    expect(await screen.findByText('Page One Product')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    expect(await screen.findByText('Page Two Product')).toBeInTheDocument()
+    expect(screen.getByText('Page 2 of 2')).toBeInTheDocument()
+    expect(mockFetch).toHaveBeenLastCalledWith(
+      '/api/v1/products?page=1',
+      expect.objectContaining({ method: 'GET' })
+    )
   })
 })

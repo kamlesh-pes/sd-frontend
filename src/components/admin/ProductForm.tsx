@@ -3,7 +3,7 @@ import Button from '../ui/Button'
 import Input from '../ui/Input'
 import Card, { CardBody, CardDescription, CardHeader, CardTitle } from '../ui/Card'
 import type { CatalogItem } from '../../lib/api/admin/catalog'
-import { parseMoneyToCents } from '../../lib/money'
+import { formatCentsAsMoney, formatIndianCurrency, parseMoneyToCents } from '../../lib/money'
 
 export interface ProductFormValues {
   id?: string
@@ -13,6 +13,8 @@ export interface ProductFormValues {
   categoryId: string
   description?: string
   price: string
+  shippingPrice: string
+  taxPercentage: string
   stock: string
   discount?: string
   effectivePrice?: string
@@ -39,9 +41,63 @@ const emptyValues: ProductFormValues = {
   categoryId: '',
   description: '',
   price: '',
+  shippingPrice: '0',
+  taxPercentage: '18',
   stock: '0',
   discount: '',
   effectivePrice: '',
+}
+
+interface AdminPricePreview {
+  effectivePriceCents: number
+  taxCents: number
+  adminNetCents: number
+}
+
+function getAdminPricePreview(
+  price: string,
+  effectivePrice: string,
+  discount: string,
+  taxRate: string
+): AdminPricePreview | null {
+  const basePriceCents = parseMoneyToCents(price)
+  const taxRateCents = parseMoneyToCents(taxRate)
+  const effectivePriceValue = effectivePrice.trim()
+  const discountValue = discount.trim()
+
+  if (
+    basePriceCents === null
+    || taxRateCents === null
+    || taxRateCents < 0
+    || taxRateCents > 10000
+    || (effectivePriceValue && Number(discountValue) > 0)
+  ) {
+    return null
+  }
+
+  let effectivePriceCents = effectivePriceValue
+    ? parseMoneyToCents(effectivePriceValue)
+    : basePriceCents
+
+  if (effectivePriceCents === null) {
+    return null
+  }
+
+  if (!effectivePriceValue && discountValue) {
+    const discountRateCents = parseMoneyToCents(discountValue)
+    if (discountRateCents === null || discountRateCents > 10000) {
+      return null
+    }
+
+    effectivePriceCents = Math.round(basePriceCents * (10000 - discountRateCents) / 10000)
+  }
+
+  const adminNetCents = Math.round(effectivePriceCents * 10000 / (10000 + taxRateCents))
+  return {
+    effectivePriceCents,
+    taxCents: effectivePriceCents - adminNetCents,
+    adminNetCents,
+  }
 }
 
 export function ProductForm({
@@ -65,6 +121,17 @@ export function ProductForm({
     setValues({ ...emptyValues, ...initialValues })
     setImageFile(null)
   }, [initialValues])
+
+  const taxRateCents = parseMoneyToCents(values.taxPercentage)
+  const taxRateError = taxRateCents === null || taxRateCents < 0 || taxRateCents > 10000
+    ? 'Enter a tax rate between 0 and 100%.'
+    : undefined
+  const pricePreview = getAdminPricePreview(
+    values.price,
+    values.effectivePrice ?? '',
+    values.discount ?? '',
+    values.taxPercentage
+  )
 
   const updateField = (field: keyof ProductFormValues, value: string) => {
     setValues((current) => ({
@@ -101,6 +168,17 @@ export function ProductForm({
       nextErrors.price = 'Price is required.'
     } else if (priceCents === null || priceCents < 1 || priceCents > 9999999999) {
       nextErrors.price = 'Enter a price from 0.01 to 99999999.99 with at most 2 decimal places.'
+    }
+
+    const shippingPriceCents = parseMoneyToCents(values.shippingPrice)
+    if (!values.shippingPrice.trim()) {
+      nextErrors.shippingPrice = 'Shipping price is required. Enter 0 for free shipping.'
+    } else if (shippingPriceCents === null || shippingPriceCents < 0 || shippingPriceCents > 9999999999) {
+      nextErrors.shippingPrice = 'Enter a shipping price from 0 to 99999999.99 with at most 2 decimal places.'
+    }
+
+    if (taxRateError) {
+      nextErrors.taxPercentage = taxRateError
     }
 
     const effectivePrice = values.effectivePrice?.trim() ?? ''
@@ -156,7 +234,7 @@ export function ProductForm({
       <CardHeader>
         <CardTitle>{mode === 'create' ? 'Create product' : 'Edit product'}</CardTitle>
         <CardDescription>
-          Manage product details, stock levels, and discount settings.
+          Manage product details, stock levels, shipping, and discount settings.
         </CardDescription>
       </CardHeader>
 
@@ -240,7 +318,7 @@ export function ProductForm({
             placeholder="Detailed product description"
           />
 
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-6">
             <Input
               id="product-price"
               label="Price"
@@ -253,6 +331,20 @@ export function ProductForm({
               onChange={(event) => updateField('price', event.target.value)}
               error={errors.price}
               placeholder="999.00"
+            />
+
+            <Input
+              id="product-shipping-price"
+              label="Shipping price"
+              type="number"
+              min="0"
+              max="99999999.99"
+              step="0.01"
+              required
+              value={values.shippingPrice}
+              onChange={(event) => updateField('shippingPrice', event.target.value)}
+              error={errors.shippingPrice}
+              placeholder="0.00"
             />
 
             <Input
@@ -286,10 +378,54 @@ export function ProductForm({
               onChange={(event) => updateField('effectivePrice', event.target.value)}
               error={errors.effectivePrice}
             />
+
+            <Input
+              id="product-tax-rate"
+              label="Tax rate (%)"
+              type="number"
+              min="0"
+              max="100"
+              step="0.01"
+              value={values.taxPercentage}
+              onChange={(event) => updateField('taxPercentage', event.target.value)}
+              error={taxRateError}
+            />
           </div>
+          <p className="text-sm text-muted-foreground">Enter 0 for free shipping.</p>
           <p className="text-sm text-muted-foreground">
             Enter either a discount or an effective price.
           </p>
+
+          <section aria-label="Admin price preview" className="rounded-md border border-border p-4">
+            <h3 className="font-semibold text-foreground">Price breakdown (admin preview only)</h3>
+            <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-3">
+              <div>
+                <dt className="text-muted-foreground">Effective price after discount (incl. tax)</dt>
+                <dd className="font-medium text-foreground">
+                  {pricePreview
+                    ? formatIndianCurrency(formatCentsAsMoney(pricePreview.effectivePriceCents))
+                    : 'N/A'}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground">Tax included at {values.taxPercentage || '0'}%</dt>
+                <dd className="font-medium text-foreground">
+                  {pricePreview ? formatIndianCurrency(formatCentsAsMoney(pricePreview.taxCents)) : 'N/A'}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground">Value after tax deduction</dt>
+                <dd className="font-medium text-foreground">
+                  {pricePreview
+                    ? formatIndianCurrency(formatCentsAsMoney(pricePreview.adminNetCents))
+                    : 'N/A'}
+                </dd>
+              </div>
+            </dl>
+            <p className="mt-3 text-xs text-muted-foreground">
+              Effective price includes tax. The preview separates the included tax from its net value.
+            </p>
+          </section>
 
           <div className="flex flex-col">
             <label htmlFor="product-image" className="mb-2 text-sm font-medium text-foreground">

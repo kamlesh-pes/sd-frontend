@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { Product } from '../../lib/api/products'
-import { formatIndianCurrency } from '../../lib/money'
+import { formatIndianCurrency, isFreeShipping } from '../../lib/money'
+import FreeShippingBadge from '../ui/FreeShippingBadge'
 import './ProductCard.css'
 
 interface ProductCardProps {
@@ -35,7 +36,9 @@ export function ProductCard({ product, onAddToCart }: ProductCardProps) {
         )}
       </div>
       <div className="product-card__body">
-        <span className="product-card__category">{product.category ?? 'Uncategorized'}</span>
+        {isFreeShipping(product.shippingPrice) && (
+          <FreeShippingBadge className="product-card__shipping-badge" />
+        )}
         <h3 className="product-card__title">{product.name}</h3>
         {product.brand && <p className="product-card__brand">{product.brand}</p>}
         <div className="product-card__footer">
@@ -46,7 +49,9 @@ export function ProductCard({ product, onAddToCart }: ProductCardProps) {
             )}
           </div>
           {product.stock !== undefined && (
-            <span className="product-card__stock">{product.stock} in stock</span>
+            <span className="product-card__stock">
+              {product.stock <= 0 ? 'Out of stock' : `${product.stock} in stock`}
+            </span>
           )}
           {onAddToCart && (
             <button
@@ -72,7 +77,18 @@ export function ProductCard({ product, onAddToCart }: ProductCardProps) {
                 }
               }}
             >
-              <span aria-hidden="true">{isAdded ? '✓' : '+'}</span>
+              {isAdded ? (
+                <span className="product-card__add-icon" aria-hidden="true">✓</span>
+              ) : (
+                <svg
+                  className="product-card__add-icon"
+                  aria-hidden="true"
+                  viewBox="0 0 20 20"
+                  fill="none"
+                >
+                  <path d="M10 4v12M4 10h12" />
+                </svg>
+              )}
             </button>
           )}
         </div>

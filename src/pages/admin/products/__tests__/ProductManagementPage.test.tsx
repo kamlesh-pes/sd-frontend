@@ -2,13 +2,12 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { listAdminCatalog } from '../../../../lib/api/admin/catalog'
-import { listAdminProducts, listAllAdminProducts, updateAdminProduct } from '../../../../lib/api/admin/products'
+import { listAdminProducts, updateAdminProduct } from '../../../../lib/api/admin/products'
 import ProductManagementPage from '../ProductManagementPage'
 
 vi.mock('../../../../lib/api/admin/products', () => ({
   createAdminProduct: vi.fn(),
   deleteAdminProduct: vi.fn(),
-  listAllAdminProducts: vi.fn(),
   listAdminProducts: vi.fn(),
   updateAdminProduct: vi.fn(),
   updateProductDiscount: vi.fn(),
@@ -40,15 +39,6 @@ describe('ProductManagementPage', () => {
       totalPages: 1,
       total: 1,
     })
-    vi.mocked(listAllAdminProducts).mockResolvedValue([{
-      id: 'product-1',
-      name: 'Laptop',
-      sku: 'LAP-01',
-      brand: 'Acme',
-      category: 'Electronics',
-      stock: 5,
-      imageUrl: '/media/products/laptop.webp',
-    }])
     vi.mocked(updateAdminProduct).mockResolvedValue({
       id: 'product-1',
       name: 'Laptop',
@@ -86,17 +76,24 @@ describe('ProductManagementPage', () => {
 
   it('searches all products by name or SKU', async () => {
     const user = userEvent.setup()
-    vi.mocked(listAllAdminProducts).mockResolvedValue([
-      { id: 'product-1', name: 'Laptop', sku: 'LAP-01' },
-      { id: 'product-2', name: 'Wireless Mouse', sku: 'MOU-02' },
-    ])
+    vi.mocked(listAdminProducts).mockImplementation(async ({ page = 0, size = 20, query } = {}) => ({
+      items: query
+        ? [{ id: 'product-2', name: 'Wireless Mouse', sku: 'MOU-02' }]
+        : [{ id: 'product-1', name: 'Laptop', sku: 'LAP-01' }],
+      page,
+      size,
+      total: 1,
+      totalPages: 1,
+    }))
     render(<ProductManagementPage />)
 
     await user.type(screen.getByRole('searchbox', { name: 'Search products' }), 'MOU-02')
 
     expect(await screen.findByText('Wireless Mouse')).toBeInTheDocument()
     expect(screen.queryByText('Laptop')).not.toBeInTheDocument()
-    expect(listAllAdminProducts).toHaveBeenCalled()
+    await waitFor(() => {
+      expect(listAdminProducts).toHaveBeenLastCalledWith({ page: 0, size: 20, query: 'MOU-02' })
+    })
   })
 
   it('loads the next backend page from the inventory pagination controls', async () => {
@@ -127,12 +124,16 @@ describe('ProductManagementPage', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Edit' }))
     await user.upload(screen.getByLabelText(/product image/i), image)
+    await user.clear(screen.getByLabelText(/shipping price/i))
+    await user.type(screen.getByLabelText(/shipping price/i), '9.99')
     await user.click(screen.getByRole('button', { name: /save product/i }))
 
     expect(updateAdminProduct).toHaveBeenCalledWith(
       'product-1',
       expect.objectContaining({
         basePrice: 120,
+        shippingPrice: '9.99',
+        taxPercentage: 18,
         discountType: 'PERCENTAGE',
         discountValue: 10,
       }),
@@ -153,6 +154,7 @@ describe('ProductManagementPage', () => {
         'product-1',
         expect.objectContaining({
           basePrice: 120,
+          taxPercentage: 18,
           discountType: 'FIXED',
           discountValue: 24.5,
         }),

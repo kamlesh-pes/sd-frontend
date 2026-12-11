@@ -49,6 +49,30 @@ describe('ProductDetail', () => {
     expect(screen.getByRole('button', { name: /add to cart/i })).toBeInTheDocument()
   })
 
+  it('labels zero-stock products as out of stock and disables adding them', async () => {
+    mockFetch.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        id: 'p1',
+        name: 'Laptop Pro',
+        price: '1499.00',
+        stock: 0,
+      }),
+      headers: new Headers(),
+    })
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <ProductDetail productId="p1" />
+      </QueryClientProvider>
+    )
+
+    expect(await screen.findByText('Out of stock')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Add to cart' })).toBeDisabled()
+  })
+
   it('adds a product to the signed-in customer cart and links to cart details', async () => {
     const user = userEvent.setup()
     let cartQuantity = 0

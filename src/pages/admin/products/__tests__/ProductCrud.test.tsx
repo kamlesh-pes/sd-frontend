@@ -58,6 +58,53 @@ describe('Admin product CRUD', () => {
         })
       )
     })
+    expect(onSubmit.mock.calls[0][0]).toHaveProperty('taxPercentage', '18')
+  })
+
+  it('extracts included tax from the discounted price and allows an editable tax percentage', async () => {
+    const user = userEvent.setup()
+    const onSubmit = vi.fn()
+    render(
+      <ProductForm
+        mode="edit"
+        initialValues={{
+          name: 'Laptop',
+          sku: 'LAP-01',
+          brandId: 'brand-acme',
+          categoryId: 'category-electronics',
+          description: 'Gaming laptop',
+          price: '1000.00',
+          discount: '10',
+        }}
+        brands={[{ id: 'brand-acme', name: 'Acme', slug: 'acme' }]}
+        categories={[{ id: 'category-electronics', name: 'Electronics', slug: 'electronics' }]}
+        onSubmit={onSubmit}
+      />
+    )
+
+    const taxRateInput = screen.getByLabelText(/tax rate/i)
+    const preview = screen.getByRole('region', { name: 'Admin price preview' })
+    expect(taxRateInput).toHaveValue(18)
+    expect(taxRateInput).toHaveAttribute('min', '0')
+    expect(taxRateInput).toHaveAttribute('max', '100')
+    expect(preview).toHaveTextContent('₹900.00')
+    expect(preview).toHaveTextContent('₹137.29')
+    expect(preview).toHaveTextContent('₹762.71')
+
+    await user.clear(taxRateInput)
+    await user.type(taxRateInput, '0')
+    expect(preview).toHaveTextContent('Tax included at 0%')
+    expect(preview).toHaveTextContent('₹900.00')
+
+    await user.clear(taxRateInput)
+    await user.type(taxRateInput, '100')
+    expect(preview).toHaveTextContent('Tax included at 100%')
+    expect(preview).toHaveTextContent('₹450.00')
+
+    fireEvent.submit(screen.getByRole('button', { name: /save product/i }).closest('form') as HTMLFormElement)
+    await waitFor(() => {
+      expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ taxPercentage: '100' }))
+    })
   })
 
   it('includes the product image field and current image in edit mode', () => {
@@ -183,6 +230,8 @@ describe('Admin product CRUD', () => {
       categoryId: 'category-electronics',
       brandId: 'brand-acme',
       basePrice: 199,
+      shippingPrice: '9.99',
+      taxPercentage: 18,
       stock: 5,
     }, image)
     await updateAdminProduct('p-1', {
@@ -192,6 +241,8 @@ describe('Admin product CRUD', () => {
       categoryId: 'category-electronics',
       brandId: 'brand-acme',
       basePrice: 209,
+      shippingPrice: '0.00',
+      taxPercentage: 12.5,
       discountType: 'PERCENTAGE',
       discountValue: 10,
       stock: 6,
@@ -228,6 +279,8 @@ describe('Admin product CRUD', () => {
       categoryId: 'category-electronics',
       brandId: 'brand-acme',
       basePrice: 199,
+      shippingPrice: '9.99',
+      taxPercentage: 18,
       stock: 5,
     })
     expect(formData.get('image')).toMatchObject({
@@ -253,6 +306,8 @@ describe('Admin product CRUD', () => {
       categoryId: 'category-electronics',
       brandId: 'brand-acme',
       basePrice: 209,
+      shippingPrice: '0.00',
+      taxPercentage: 12.5,
       discountType: 'PERCENTAGE',
       discountValue: 10,
       stock: 6,

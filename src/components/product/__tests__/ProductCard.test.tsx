@@ -26,13 +26,17 @@ describe('ProductCard', () => {
         product={{
           id: 'p-2',
           name: 'Keyboard',
+          category: 'Electronics',
           price: 89.99,
           basePrice: 89.99,
+          shippingPrice: '0.00',
         }}
       />
     )
 
     expect(screen.getByText('₹89.99')).toBeInTheDocument()
+    expect(screen.getByText('Free shipping')).toBeInTheDocument()
+    expect(screen.queryByText('Electronics')).not.toBeInTheDocument()
     expect(screen.queryByText('₹89.99', { selector: 'span.line-through' })).not.toBeInTheDocument()
   })
 
@@ -76,6 +80,7 @@ describe('ProductCard', () => {
       />
     )
 
+    expect(screen.getByText('Out of stock')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Unavailable item is out of stock' })).toBeDisabled()
   })
 })

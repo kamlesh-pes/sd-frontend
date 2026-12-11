@@ -1,10 +1,31 @@
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
-import { listAdminProducts, listAllAdminProducts } from '../admin/products'
-import { fetchProducts, searchProducts } from '../products'
+import { listAdminProducts } from '../admin/products'
+import { fetchProduct, fetchProducts, searchProducts } from '../products'
 import { server } from '../../../test/server'
 
 describe('product API response handling', () => {
+  it('loads a product by ID and normalizes its image URL', async () => {
+    server.use(
+      http.get('/api/v1/products/p-4', () =>
+        HttpResponse.json({
+          success: true,
+          data: {
+            id: 'p-4',
+            name: 'Duracell Batteries',
+            images: { thumbnail: '/media/products/batteries-thumb.webp' },
+          },
+        })
+      )
+    )
+
+    await expect(fetchProduct('p-4')).resolves.toMatchObject({
+      id: 'p-4',
+      name: 'Duracell Batteries',
+      imageUrl: '/media/products/batteries-thumb.webp',
+    })
+  })
+
   it('reads products from the backend data envelope and Spring page payload', async () => {
     server.use(
       http.get('/api/v1/products', () =>
@@ -125,30 +146,29 @@ describe('product API response handling', () => {
     })
   })
 
-  it('loads all admin product pages for inventory search', async () => {
-    const requestedPages: Array<[number, number]> = []
+  it('sends inventory search with the requested server page', async () => {
+    let requestedUrl: URL | null = null
     server.use(
       http.get('/api/v1/admin/products', ({ request }) => {
-        const url = new URL(request.url)
-        const page = Number(url.searchParams.get('page') ?? 0)
-        const size = Number(url.searchParams.get('size') ?? 20)
-        requestedPages.push([page, size])
+        requestedUrl = new URL(request.url)
         return HttpResponse.json({
           data: {
-            totalElements: 2,
-            totalPages: 2,
-            size,
-            content: [{ id: `p-${page + 1}`, name: `Product ${page + 1}` }],
-            number: page,
+            totalElements: 1,
+            totalPages: 1,
+            size: 20,
+            content: [{ id: 'p-1', name: 'Wireless Mouse' }],
+            number: 1,
           },
         })
       })
     )
 
-    await expect(listAllAdminProducts()).resolves.toMatchObject([
-      { id: 'p-1', name: 'Product 1' },
-      { id: 'p-2', name: 'Product 2' },
-    ])
-    expect(requestedPages).toEqual([[0, 100], [1, 100]])
+    await expect(listAdminProducts({ page: 1, size: 30, query: '  Mouse  ' })).resolves.toMatchObject({
+      items: [{ id: 'p-1', name: 'Wireless Mouse' }],
+      page: 1,
+    })
+    expect(requestedUrl?.searchParams.get('query')).toBe('Mouse')
+    expect(requestedUrl?.searchParams.get('page')).toBe('1')
+    expect(requestedUrl?.searchParams.get('size')).toBe('30')
   })
 })

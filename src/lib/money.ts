@@ -9,6 +9,14 @@ export function parseMoneyToCents(value: string): number | null {
   return Number.isSafeInteger(cents) ? cents : null
 }
 
+export function isFreeShipping(value: string | number | undefined): boolean {
+  if (value === undefined) {
+    return false
+  }
+
+  return parseMoneyToCents(String(value)) === 0
+}
+
 export function formatCentsAsMoney(cents: number): string {
   return (cents / 100).toFixed(2)
 }

@@ -4,15 +4,13 @@ import Button from '../components/ui/Button'
 import { useAuth } from '../hooks/useAuth'
 import { getCart, normalizeCartItems, removeCartItem, updateCartItem, type CartViewItem } from '../lib/api/cart'
 import { hasAdminRole } from '../lib/auth/session'
+import { resolveCartItemImages } from '../lib/cartImages'
 import { formatIndianCurrency } from '../lib/money'
-import { getCartImageFallback } from '../lib/persistence/guestCartStorage'
 import { guestCartStore } from '../state/guestCart'
+import Skeleton from '../components/ui/Skeleton'
 
-function withCartImageFallbacks(items: CartViewItem[]): CartViewItem[] {
-  return items.map((item) => ({
-    ...item,
-    imageUrl: item.imageUrl ?? getCartImageFallback(item.productId),
-  }))
+async function fetchCartWithImages(): Promise<{ items: CartViewItem[]; failed: boolean }> {
+  return resolveCartItemImages(normalizeCartItems(await getCart()))
 }
 
 export function CartPage() {
@@ -23,10 +21,12 @@ export function CartPage() {
   const [isLoading, setIsLoading] = useState(isAuthenticated && !isAdmin)
   const [busyProductId, setBusyProductId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [imageError, setImageError] = useState(false)
 
   const loadServerCart = useCallback(async () => {
-    const response = await getCart()
-    setServerItems(withCartImageFallbacks(normalizeCartItems(response)))
+    const resolution = await fetchCartWithImages()
+    setServerItems(resolution.items)
+    setImageError(resolution.failed)
     setError(null)
   }, [])
 
@@ -39,10 +39,11 @@ export function CartPage() {
 
     let active = true
     setIsLoading(true)
-    void getCart()
-      .then((response) => {
+    void fetchCartWithImages()
+      .then((resolution) => {
         if (active) {
-          setServerItems(withCartImageFallbacks(normalizeCartItems(response)))
+          setServerItems(resolution.items)
+          setImageError(resolution.failed)
           setError(null)
         }
       })
@@ -60,7 +61,7 @@ export function CartPage() {
     return () => {
       active = false
     }
-  }, [isAuthenticated, isAdmin])
+  }, [isAuthenticated, isAdmin, loadServerCart])
 
   const items: CartViewItem[] = isAuthenticated
     ? serverItems
@@ -139,9 +140,33 @@ export function CartPage() {
           {error}
         </p>
       )}
+      {imageError && (
+        <p role="status" className="mb-4 text-sm text-muted-foreground">
+          Some product images could not be loaded.
+        </p>
+      )}
 
       {isLoading ? (
-        <p role="status" className="text-sm text-muted-foreground">Loading your cart...</p>
+        <section role="status" aria-label="Loading cart" className="space-y-3">
+          {Array.from({ length: 3 }, (_, index) => (
+            <div
+              key={index}
+              className="flex flex-col gap-4 rounded-lg border border-border p-4 sm:flex-row sm:items-center"
+            >
+              <Skeleton height="h-20" width="w-20" />
+              <div className="min-w-0 flex-1 space-y-2">
+                <Skeleton height="h-5" width="w-2/3" />
+                <Skeleton height="h-4" width="w-24" />
+              </div>
+              <div className="flex items-center gap-2">
+                <Skeleton height="h-8" width="w-8" />
+                <Skeleton height="h-5" width="w-8" />
+                <Skeleton height="h-8" width="w-8" />
+                <Skeleton height="h-8" width="w-16" />
+              </div>
+            </div>
+          ))}
+        </section>
       ) : error ? null : items.length === 0 ? (
         <section className="rounded-lg border border-border p-6">
           <p className="text-foreground">Your cart is empty.</p>
