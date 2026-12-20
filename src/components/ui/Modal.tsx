@@ -6,10 +6,11 @@ export interface ModalProps extends React.HTMLAttributes<HTMLDivElement> {
   title?: string
   children: React.ReactNode
   footer?: React.ReactNode
+  contentClassName?: string
 }
 
 const Modal = React.forwardRef<HTMLDivElement, ModalProps>(
-  ({ isOpen, onClose, title, children, footer, className, ...props }, ref) => {
+  ({ isOpen, onClose, title, children, footer, className, contentClassName, ...props }, ref) => {
     const contentRef = useRef<HTMLDivElement>(null)
 
     useEffect(() => {
@@ -46,7 +47,7 @@ const Modal = React.forwardRef<HTMLDivElement, ModalProps>(
       >
         <div
           ref={contentRef}
-          className="relative max-h-screen w-full max-w-lg overflow-auto rounded-lg border border-border bg-surface p-6 shadow-md"
+          className={`relative max-h-screen w-full max-w-lg overflow-auto rounded-lg border border-border bg-surface p-6 shadow-md ${contentClassName || ''}`}
           role="dialog"
           aria-modal="true"
           aria-labelledby="modal-title"
@@ -61,7 +62,7 @@ const Modal = React.forwardRef<HTMLDivElement, ModalProps>(
         </div>
       </div>
     )
-  }
+  },
 )
 
 Modal.displayName = 'Modal'

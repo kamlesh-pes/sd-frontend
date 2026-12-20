@@ -61,7 +61,6 @@ export const admin = {
   products: {
     create: '/admin/products',
     list: '/admin/products',
-    get: (id: string) => `/admin/products/${id}`,
     update: (id: string) => `/admin/products/${id}`,
     delete: (id: string) => `/admin/products/${id}`,
     updateStock: (id: string) => `/admin/products/${id}/stock`,
@@ -75,6 +74,11 @@ export const admin = {
   reports: '/admin/reports',
   audit: '/admin/audit',
   supportRequests: '/admin/support-requests',
+  dashboard: {
+    orders: '/admin/dashboard/orders',
+    topProducts: '/admin/dashboard/top-products',
+    outOfStock: '/admin/dashboard/out-of-stock',
+  },
 }
 
 export const adminReports = {

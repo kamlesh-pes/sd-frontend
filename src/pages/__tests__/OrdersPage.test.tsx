@@ -5,6 +5,7 @@ import { http, HttpResponse } from 'msw'
 import OrdersPage from '../OrdersPage'
 import OrderDetailPage from '../OrderDetailPage'
 import { server } from '../../test/server'
+import ToastViewport from '../../components/ui/Toast'
 
 describe('OrdersPage', () => {
   it('renders item prices and totals and separates delivered orders into past orders', () => {
@@ -32,6 +33,8 @@ describe('OrdersPage', () => {
     expect(screen.getByText('01-Oct-2026')).toBeInTheDocument()
     const orderId = screen.getByText('ord-1')
     expect(orderId).toHaveClass('font-mono', 'text-xs')
+    expect(screen.getByText('Item total: ₹159.98').closest('li')).toHaveClass('cursor-default')
+    expect(screen.getByText('₹179.98')).toHaveClass('cursor-default')
     expect(orderId.closest('article')).toHaveClass('product-card')
     expect(screen.getByText('Packed')).toBeInTheDocument()
     expect(screen.getByText('₹179.98')).toBeInTheDocument()
@@ -142,9 +145,9 @@ describe('OrdersPage', () => {
       })
     )
     const user = userEvent.setup()
-    render(<OrdersPage showConfirmation />)
+    render(<><ToastViewport /><OrdersPage showConfirmation /></>)
 
-    expect(await screen.findByText('Order placed successfully.')).toBeInTheDocument()
+    expect(await screen.findByRole('status')).toHaveTextContent('Order placed successfully.')
     expect(await screen.findByText('ord-3')).toBeInTheDocument()
     expect(await screen.findAllByText('Effective price per item: ₹79.99')).toHaveLength(2)
     expect(screen.getAllByText('Item total: ₹159.98')).toHaveLength(2)
@@ -191,7 +194,7 @@ describe('OrdersPage', () => {
     render(<OrdersPage />)
 
     expect(await screen.findByText('75610a98-776e-4f23-a7ee-4232311c2266')).toBeInTheDocument()
-    expect(screen.getByText('PENDING')).toBeInTheDocument()
+    expect(screen.getByText('Pending > 1 Day')).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Cancel order' })).not.toBeInTheDocument()
   })

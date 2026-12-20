@@ -2,7 +2,6 @@ export { apiRequest, apiGet, apiPost, apiPatch, apiPut, apiDelete, ApiClientErro
 export { createOrder, generateIdempotencyKey, listOrders, getOrder, cancelOrder, createSupportRequest } from './orders'
 export {
   listAdminProducts,
-  getAdminProduct,
   createAdminProduct,
   updateAdminProduct,
   deleteAdminProduct,

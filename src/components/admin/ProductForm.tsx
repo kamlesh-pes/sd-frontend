@@ -32,6 +32,7 @@ export interface ProductFormProps {
   onCancel?: () => void
   submitLabel?: string
   mode?: 'create' | 'edit'
+  hideHeader?: boolean
 }
 
 const emptyValues: ProductFormValues = {
@@ -108,6 +109,7 @@ export function ProductForm({
   onCancel,
   submitLabel = 'Save product',
   mode = 'create',
+  hideHeader = false,
 }: ProductFormProps) {
   const [values, setValues] = useState<ProductFormValues>({
     ...emptyValues,
@@ -231,12 +233,14 @@ export function ProductForm({
 
   return (
     <Card className="overflow-hidden">
-      <CardHeader>
-        <CardTitle>{mode === 'create' ? 'Create product' : 'Edit product'}</CardTitle>
-        <CardDescription>
-          Manage product details, stock levels, shipping, and discount settings.
-        </CardDescription>
-      </CardHeader>
+      {!hideHeader && (
+        <CardHeader>
+          <CardTitle>{mode === 'create' ? 'Create product' : 'Edit product'}</CardTitle>
+          <CardDescription>
+            Manage product details, stock levels, shipping, and discount settings.
+          </CardDescription>
+        </CardHeader>
+      )}
 
       <CardBody>
         <form className="space-y-4" onSubmit={handleSubmit}>

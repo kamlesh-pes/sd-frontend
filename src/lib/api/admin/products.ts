@@ -9,6 +9,8 @@ export interface AdminProduct {
   brandName?: string
   category?: string
   categoryName?: string
+  categoryId?: string
+  brandId?: string
   price?: string | number
   basePrice?: string | number
   effectivePrice?: string | number
@@ -19,6 +21,10 @@ export interface AdminProduct {
   discount?: number
   discountType?: 'PERCENTAGE' | 'FIXED'
   discountValue?: number
+  discountStartsAt?: string
+  discountEndsAt?: string
+  attributes?: Record<string, string>
+  active?: boolean
   imageUrl?: string
   images?: {
     primary?: string
@@ -39,6 +45,7 @@ export interface ListAdminProductsOptions {
   page?: number
   size?: number
   query?: string
+  active?: boolean
 }
 
 export interface ProductPayload {
@@ -111,25 +118,18 @@ function normalizeProductPage(payload: unknown): ProductPageResponse {
 }
 
 export async function listAdminProducts(
-  { page = 0, size = 20, query }: ListAdminProductsOptions = {}
+  { page = 0, size = 20, query, active }: ListAdminProductsOptions = {}
 ): Promise<ProductPageResponse> {
   const params = new URLSearchParams()
   if (page !== 0) params.set('page', String(page))
   if (size !== 20) params.set('size', String(size))
   const cleanQuery = query?.trim()
   if (cleanQuery) params.set('query', cleanQuery)
+  if (active !== undefined) params.set('active', String(active))
   const queryString = params.toString()
   const endpoint = queryString ? `${admin.products.list}?${queryString}` : admin.products.list
   const payload = await apiGet<unknown>(endpoint)
   return normalizeProductPage(payload)
-}
-
-export async function getAdminProduct(id: string): Promise<AdminProduct | null> {
-  try {
-    return await apiGet<AdminProduct>(admin.products.get(id))
-  } catch {
-    return null
-  }
 }
 
 export async function createAdminProduct(

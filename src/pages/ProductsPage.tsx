@@ -7,13 +7,14 @@ import { useCustomerCart } from '../hooks/useCustomerCart'
 import { hasAdminRole } from '../lib/auth/session'
 import { ProductGrid } from '../components/product/ProductGrid'
 import Skeleton from '../components/ui/Skeleton'
+import { showToast } from '../components/ui/Toast'
 
 export default function ProductsPage() {
   const [page, setPage] = useState(0)
   const { searchQuery, selectedCategory, setSelectedCategory } = useAppStore()
   const { user, isAuthenticated } = useAuth()
   const isAdmin = hasAdminRole(user)
-  const { error: cartError, addToCart } = useCustomerCart(isAuthenticated, isAdmin)
+  const { addToCart } = useCustomerCart(isAuthenticated, isAdmin)
   const { products, totalPages, page: currentPage, isLoading, isError, error } = useSearch({
     query: searchQuery,
     category: selectedCategory,
@@ -24,6 +25,12 @@ export default function ProductsPage() {
   useEffect(() => {
     setPage(0)
   }, [searchQuery, selectedCategory])
+
+  useEffect(() => {
+    if (isError) {
+      showToast('error', error instanceof Error ? error.message : 'Unable to load products.')
+    }
+  }, [isError, error])
 
   return (
     <section className="mx-auto max-w-6xl p-6">
@@ -53,12 +60,6 @@ export default function ProductsPage() {
         </div>
       </div>
 
-      {cartError && (
-        <p role="alert" className="mb-4 rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
-          {cartError}
-        </p>
-      )}
-
       {isLoading && (
         <div role="status" aria-label="Loading products" className="product-grid">
           {Array.from({ length: 8 }, (_, index) => (
@@ -76,12 +77,6 @@ export default function ProductsPage() {
             </div>
           ))}
         </div>
-      )}
-
-      {isError && (
-        <p className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
-          {(error as Error)?.message ?? 'Unable to load products.'}
-        </p>
       )}
 
       {!isLoading && !isError && (

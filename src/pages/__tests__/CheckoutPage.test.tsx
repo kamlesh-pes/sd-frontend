@@ -3,8 +3,18 @@ import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { http, HttpResponse } from 'msw'
 import CheckoutPage from '../CheckoutPage'
+import ToastViewport from '../../components/ui/Toast'
 import { server } from '../../test/server'
 import { savedAddressStorageKey, SavedAddress } from '../../lib/persistence/savedAddressStorage'
+
+function renderCheckoutPage(onOrderPlaced?: () => void) {
+  return render(
+    <>
+      <ToastViewport />
+      <CheckoutPage onOrderPlaced={onOrderPlaced} />
+    </>
+  )
+}
 
 const mockCreateOrder = vi.fn()
 
@@ -31,7 +41,7 @@ describe('CheckoutPage', () => {
       })
     )
 
-    render(<CheckoutPage />)
+    renderCheckoutPage()
 
     expect(screen.getByRole('status', { name: 'Loading checkout' })).toBeInTheDocument()
     await waitFor(() => expect(releaseCart).toBeDefined())
@@ -84,7 +94,7 @@ describe('CheckoutPage', () => {
     const onOrderPlaced = vi.fn()
     const user = userEvent.setup()
 
-    const { container } = render(<CheckoutPage onOrderPlaced={onOrderPlaced} />)
+    const { container } = renderCheckoutPage(onOrderPlaced)
 
     expect(await screen.findByText('Items in your cart')).toBeInTheDocument()
     expect(screen.getByText('Keyboard')).toBeInTheDocument()
@@ -119,7 +129,7 @@ describe('CheckoutPage', () => {
       postalCode: '560001',
       country: 'India',
     }, 'checkout-test-key')
-    expect(screen.getByText(/order placed/i)).toBeInTheDocument()
+    expect(await screen.findByRole('status')).toHaveTextContent('Order placed successfully.')
     expect(onOrderPlaced).toHaveBeenCalledOnce()
   })
 
@@ -128,7 +138,7 @@ describe('CheckoutPage', () => {
       http.get('/api/v1/cart', () => HttpResponse.json({ data: { items: [] } }))
     )
 
-    render(<CheckoutPage />)
+    renderCheckoutPage()
 
     expect(await screen.findByText('Your cart is empty.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /place order/i })).not.toBeInTheDocument()
@@ -156,7 +166,7 @@ describe('CheckoutPage', () => {
       )
     )
 
-    render(<CheckoutPage />)
+    renderCheckoutPage()
 
     expect(await screen.findAllByText('Free shipping')).toHaveLength(2)
     expect(screen.getByText('Subtotal (excludes tax)')).toBeInTheDocument()
@@ -197,7 +207,7 @@ describe('CheckoutPage', () => {
     window.localStorage.setItem(savedAddressStorageKey('user-1'), JSON.stringify(addresses))
     const user = userEvent.setup()
 
-    const firstRender = render(<CheckoutPage />)
+    const firstRender = renderCheckoutPage()
 
     expect(await screen.findByDisplayValue('1 Home Street')).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: /home/i })).toBeChecked()
@@ -216,7 +226,7 @@ describe('CheckoutPage', () => {
     expect(JSON.parse(window.localStorage.getItem(savedAddressStorageKey('user-1')) ?? '[]')).toHaveLength(2)
 
     firstRender.unmount()
-    render(<CheckoutPage />)
+    renderCheckoutPage()
 
     expect(await screen.findByDisplayValue('2 Work Avenue')).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: /work/i })).toBeChecked()
@@ -243,7 +253,7 @@ describe('CheckoutPage', () => {
       JSON.stringify({ accessToken: 'test-token', user: { id: 'user-1' } })
     )
     const user = userEvent.setup()
-    render(<CheckoutPage />)
+    renderCheckoutPage()
 
     expect(await screen.findByText('Items in your cart')).toBeInTheDocument()
     await user.type(screen.getByLabelText('Address label'), 'Home')

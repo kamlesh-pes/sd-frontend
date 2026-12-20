@@ -5,6 +5,7 @@ import { getCart, removeCartItem, updateCartItem } from '../../lib/api/cart'
 import { clearSession, saveSession } from '../../lib/auth/session'
 import { fetchProduct } from '../../lib/api/products'
 import { guestCartStore } from '../../state/guestCart'
+import ToastViewport from '../../components/ui/Toast'
 import { CartPage } from '../CartPage'
 
 vi.mock('../../lib/api/products', () => ({
@@ -203,10 +204,10 @@ describe('CartPage', () => {
     })
     vi.mocked(fetchProduct).mockRejectedValue(new Error('Product image request failed'))
 
-    render(<CartPage />)
+    render(<><ToastViewport /><CartPage /></>)
 
     expect(await screen.findByText('Batteries')).toBeInTheDocument()
-    expect(screen.getByRole('status')).toHaveTextContent('Some product images could not be loaded.')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Some product images could not be loaded.')
   })
 
   it('does not request or expose a cart for admins', () => {

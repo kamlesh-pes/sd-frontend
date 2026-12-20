@@ -2,6 +2,8 @@ import type { ReactNode } from 'react'
 import ProductManagementPage from './products'
 import AdminLayout from './Layout'
 import AdminOrdersPage from './orders/AdminOrdersPage'
+import AdminDashboardPage from './DashboardPage'
+export type { AdminDashboardPageProps as AdminDashboardProps } from './DashboardPage'
 
 export interface AdminRouteProps {
   isAdmin?: boolean
@@ -32,26 +34,10 @@ export function AdminRoute({ isAdmin = false, children, fallback }: AdminRoutePr
   return <>{children}</>
 }
 
-export interface AdminDashboardProps {
-  title?: string
-  stats?: Array<{ label: string; value: string }>
-}
-
-export function AdminDashboardPage({ title = 'Admin dashboard', stats = [] }: AdminDashboardProps) {
+function AdminReportsPage() {
   return (
-    <AdminLayout title={title}>
-      {stats.length ? (
-        <div className="grid gap-4 md:grid-cols-3">
-          {stats.map((stat) => (
-            <div key={stat.label} className="rounded-xl border border-border bg-surface p-5">
-              <p className="text-sm text-muted-foreground">{stat.label}</p>
-              <p className="mt-2 text-3xl font-bold text-foreground">{stat.value}</p>
-            </div>
-          ))}
-        </div>
-      ) : (
-        <p className="text-sm text-muted-foreground">Dashboard data is not connected yet.</p>
-      )}
+    <AdminLayout title="Reports">
+      <p className="text-sm text-muted-foreground">Reports data is not connected yet.</p>
     </AdminLayout>
   )
 }
@@ -60,8 +46,9 @@ export const adminRoutes = [
   { path: '/admin', label: 'Dashboard', element: <AdminDashboardPage /> },
   { path: '/admin/products', label: 'Products', element: <ProductManagementPage /> },
   { path: '/admin/orders', label: 'Orders', element: <AdminOrdersPage /> },
-  { path: '/admin/reports', label: 'Reports', element: <AdminDashboardPage title="Reports" /> },
+  { path: '/admin/reports', label: 'Reports', element: <AdminReportsPage /> },
 ]
 
 export { AdminLayout }
+export { AdminDashboardPage }
 export default AdminDashboardPage

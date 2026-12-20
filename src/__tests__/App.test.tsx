@@ -65,6 +65,16 @@ it('navigates to order history after successful checkout order creation', async 
       })
     ),
     http.post('/api/v1/orders', () => HttpResponse.json({ data: { id: 'ord-1' } }, { status: 201 })),
+    http.get('/api/v1/products/p-1', () =>
+      HttpResponse.json({ data: { id: 'p-1', name: 'Keyboard', imageUrl: '/media/keyboard.webp' } })
+    ),
+    http.get('/api/v1/orders/ord-1', () =>
+      HttpResponse.json({
+        data: {
+          items: [{ productId: 'p-1', name: 'Keyboard', quantity: 1, unitPrice: '79.00' }],
+        },
+      })
+    ),
     http.get('/api/v1/orders', () =>
       HttpResponse.json({
         data: {
@@ -142,7 +152,7 @@ it('navigates to login with the current route when a protected API returns 401',
         data: { id: 'user-1', email: 'admin@example.com', role: 'ROLE_ADMIN' },
       })
     ),
-    http.get('/api/v1/admin/reports/orders', () =>
+    http.get('/api/v1/admin/orders', () =>
       HttpResponse.json(
         { error: { code: 'UNAUTHORIZED', message: 'Unauthorized', correlationId: 'test-401' } },
         { status: 401 }
@@ -192,7 +202,7 @@ it('shows customer orders on the admin orders route after backend role verificat
         data: { id: 'user-1', email: 'admin@example.com', role: 'ROLE_ADMIN' },
       })
     ),
-    http.get('/api/v1/admin/reports/orders', () =>
+    http.get('/api/v1/admin/orders', () =>
       HttpResponse.json({
         data: {
           items: [{
@@ -208,11 +218,14 @@ it('shows customer orders on the admin orders route after backend role verificat
           totalPages: 1,
         },
       })
+    ),
+    http.get('/api/v1/admin/orders/order-123', () =>
+      HttpResponse.json({ data: { items: [] } })
     )
   )
   render(<App />)
 
-  expect(await screen.findByRole('row', { name: /order-123/i })).toHaveTextContent('CONFIRMED')
+  expect(await screen.findByRole('article', { name: /order-123/i })).toHaveTextContent('CONFIRMED')
   expect(screen.queryByText('Dashboard data is not connected yet.')).not.toBeInTheDocument()
 })
 

@@ -6,14 +6,13 @@ import type { CatalogNameRequest } from '../../lib/api/admin/catalog'
 interface CatalogNameFormProps {
   title: string
   nameLabel: string
-  error?: string | null
   // The callback's request parameter is part of this component's public TypeScript API.
   // eslint-disable-next-line no-unused-vars
   onSubmit: (request: CatalogNameRequest) => boolean | Promise<boolean>
   onCancel: () => void
 }
 
-export function CatalogNameForm({ title, nameLabel, error, onSubmit, onCancel }: CatalogNameFormProps) {
+export function CatalogNameForm({ title, nameLabel, onSubmit, onCancel }: CatalogNameFormProps) {
   const [name, setName] = useState('')
   const [slug, setSlug] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -51,7 +50,6 @@ export function CatalogNameForm({ title, nameLabel, error, onSubmit, onCancel }:
         maxLength={140}
         required
       />
-      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       <div className="flex justify-end gap-2">
         <Button type="button" variant="secondary" onClick={onCancel} disabled={isSubmitting}>
           Cancel

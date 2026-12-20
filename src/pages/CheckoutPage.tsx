@@ -14,6 +14,7 @@ import {
 } from '../lib/persistence/savedAddressStorage'
 import { getSession } from '../lib/auth/session'
 import Skeleton from '../components/ui/Skeleton'
+import { showToast } from '../components/ui/Toast'
 
 const emptyAddress: ShippingAddress = {
   shippingAddress: '',
@@ -32,16 +33,11 @@ export default function CheckoutPage({ onOrderPlaced }: CheckoutPageProps) {
   const [addressLabel, setAddressLabel] = useState('')
   const [savedAddresses, setSavedAddresses] = useState<SavedAddress[]>([])
   const [selectedAddressId, setSelectedAddressId] = useState<string | null>(null)
-  const [addressError, setAddressError] = useState<string | null>(null)
-  const [addressMessage, setAddressMessage] = useState<string | null>(null)
   const [cartItems, setCartItems] = useState<CheckoutCartItem[]>([])
   const [cartTotals, setCartTotals] = useState<CartTotals | null>(null)
   const [isCartLoading, setIsCartLoading] = useState(true)
   const [cartError, setCartError] = useState<string | null>(null)
-  const [imageError, setImageError] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [orderId, setOrderId] = useState<string | null>(null)
   const userId = getSession().user?.id
 
   useEffect(() => {
@@ -49,7 +45,6 @@ export default function CheckoutPage({ onOrderPlaced }: CheckoutPageProps) {
     setAddress(emptyAddress)
     setAddressLabel('')
     setSelectedAddressId(null)
-    setAddressError(null)
 
     if (!userId) {
       return
@@ -64,10 +59,10 @@ export default function CheckoutPage({ onOrderPlaced }: CheckoutPageProps) {
         setAddressLabel(mostRecentAddress.label)
         setSelectedAddressId(mostRecentAddress.id)
       }
-      setAddressError(null)
     } catch (loadError) {
-      setAddressError(
-        loadError instanceof Error ? loadError.message : 'Unable to load saved addresses.'
+      showToast(
+        'error',
+        loadError instanceof Error ? loadError.message : 'Unable to load saved addresses.',
       )
     }
   }, [userId])
@@ -84,13 +79,17 @@ export default function CheckoutPage({ onOrderPlaced }: CheckoutPageProps) {
         const resolution = await resolveCartItemImages(normalizeCartItems(response))
         if (active) {
           setCartItems(resolution.items)
-          setImageError(resolution.failed)
           setCartError(null)
+          if (resolution.failed) {
+            showToast('error', 'Some product images could not be loaded.')
+          }
         }
       })
       .catch((loadError: unknown) => {
         if (active) {
-          setCartError(loadError instanceof Error ? loadError.message : 'Unable to load your cart.')
+          const message = loadError instanceof Error ? loadError.message : 'Unable to load your cart.'
+          setCartError(message)
+          showToast('error', message)
         }
       })
       .finally(() => {
@@ -106,7 +105,6 @@ export default function CheckoutPage({ onOrderPlaced }: CheckoutPageProps) {
 
   const handleAddressChange = (field: keyof ShippingAddress, value: string) => {
     setAddress((current) => ({ ...current, [field]: value }))
-    setAddressMessage(null)
   }
 
   const handleSelectAddress = (savedAddress: SavedAddress) => {
@@ -114,24 +112,17 @@ export default function CheckoutPage({ onOrderPlaced }: CheckoutPageProps) {
     setAddress(shippingAddress)
     setAddressLabel(label)
     setSelectedAddressId(id)
-    setAddressError(null)
-    setAddressMessage(null)
   }
 
   const handleAddNewAddress = () => {
     setAddress(emptyAddress)
     setAddressLabel('')
     setSelectedAddressId(null)
-    setAddressError(null)
-    setAddressMessage(null)
   }
 
   const handleSaveAddress = () => {
-    setAddressError(null)
-    setAddressMessage(null)
-
     if (!userId) {
-      setAddressError('Unable to associate saved addresses with your account. Sign in again to save an address.')
+      showToast('error', 'Unable to associate saved addresses with your account. Sign in again to save an address.')
       return
     }
 
@@ -150,7 +141,7 @@ export default function CheckoutPage({ onOrderPlaced }: CheckoutPageProps) {
       || !normalizedAddress.postalCode
       || !normalizedAddress.country
     ) {
-      setAddressError('Enter an address label and complete all required shipping address fields before saving.')
+      showToast('error', 'Enter an address label and complete all required shipping address fields before saving.')
       return
     }
 
@@ -169,10 +160,11 @@ export default function CheckoutPage({ onOrderPlaced }: CheckoutPageProps) {
       setSelectedAddressId(savedAddress.id)
       setAddress(savedAddress)
       setAddressLabel(savedAddress.label)
-      setAddressMessage('Address saved on this browser.')
+      showToast('success', 'Address saved on this browser.')
     } catch (saveError) {
-      setAddressError(
-        saveError instanceof Error ? saveError.message : 'Unable to save this address on this browser.'
+      showToast(
+        'error',
+        saveError instanceof Error ? saveError.message : 'Unable to save this address on this browser.',
       )
     }
   }
@@ -180,25 +172,25 @@ export default function CheckoutPage({ onOrderPlaced }: CheckoutPageProps) {
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault()
 
-    setError(null)
     setIsSubmitting(true)
 
     try {
       const idempotencyKey = generateIdempotencyKey('checkout')
-      const response = await createOrder({
+      await createOrder({
         shippingAddress: address.shippingAddress.trim(),
         city: address.city.trim(),
         state: address.state.trim(),
         postalCode: address.postalCode.trim(),
         country: address.country.trim(),
       }, idempotencyKey)
-      setOrderId(response.id ?? response.orderId ?? 'order-placed')
+      showToast('success', 'Order placed successfully.')
       onOrderPlaced?.()
     } catch (submissionError) {
-      setError(
+      showToast(
+        'error',
         submissionError instanceof Error
           ? submissionError.message
-          : 'Unable to place your order. Please try again.'
+          : 'Unable to place your order. Please try again.',
       )
     } finally {
       setIsSubmitting(false)
@@ -208,30 +200,6 @@ export default function CheckoutPage({ onOrderPlaced }: CheckoutPageProps) {
   return (
     <main className="mx-auto max-w-6xl px-4 py-8">
       <h1 className="mb-6 text-3xl font-bold text-foreground">Checkout</h1>
-
-      {error && (
-        <p className="mb-4 rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
-          {error}
-        </p>
-      )}
-
-      {orderId && (
-        <p className="mb-4 rounded-md border border-green-500/30 bg-green-500/5 p-3 text-sm text-green-700">
-          Order placed
-        </p>
-      )}
-
-      {cartError && (
-        <p role="alert" className="mb-4 rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
-          {cartError}
-        </p>
-      )}
-
-      {imageError && (
-        <p role="status" className="mb-4 text-sm text-muted-foreground">
-          Some product images could not be loaded.
-        </p>
-      )}
 
       {isCartLoading ? (
         <div role="status" aria-label="Loading checkout" className="grid gap-6 lg:grid-cols-[1.3fr_0.7fr]">
@@ -314,13 +282,9 @@ export default function CheckoutPage({ onOrderPlaced }: CheckoutPageProps) {
               value={addressLabel}
               onChange={(event) => {
                 setAddressLabel(event.target.value)
-                setAddressMessage(null)
               }}
               placeholder="Home, Work..."
             />
-
-            {addressError && <p role="alert" className="text-sm text-destructive">{addressError}</p>}
-            {addressMessage && <p role="status" className="text-sm text-green-700">{addressMessage}</p>}
 
             <div className="flex flex-wrap gap-3">
               <Button type="button" variant="secondary" onClick={handleSaveAddress}>

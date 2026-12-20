@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { ProductDetailCard } from '../components/product/ProductDetailCard'
 import { useAuth } from '../hooks/useAuth'
@@ -7,6 +7,7 @@ import { hasAdminRole } from '../lib/auth/session'
 import { apiGet } from '../lib/api/client'
 import { products } from '../lib/api/endpoints'
 import type { Product } from '../lib/api/products'
+import { showToast } from '../components/ui/Toast'
 
 interface ProductDetailProps {
   productId: string
@@ -14,7 +15,6 @@ interface ProductDetailProps {
 
 export default function ProductDetail({ productId }: ProductDetailProps) {
   const [isPending, setIsPending] = useState(false)
-  const [addError, setAddError] = useState<string | null>(null)
   const { user, isAuthenticated } = useAuth()
   const isAdmin = hasAdminRole(user)
   const { itemCount, addToCart } = useCustomerCart(isAuthenticated, isAdmin)
@@ -30,17 +30,26 @@ export default function ProductDetail({ productId }: ProductDetailProps) {
     staleTime: 60_000,
   })
 
+  useEffect(() => {
+    if (isError) {
+      showToast('error', error instanceof Error ? error.message : 'Unable to load product.')
+    }
+  }, [isError, error])
+
   const handleAddToCart = async () => {
     if (!data || isAdmin) {
       return
     }
 
     setIsPending(true)
-    setAddError(null)
     try {
       await addToCart(data)
+      showToast('success', `${data.name} added to cart.`)
     } catch (addError) {
-      setAddError(addError instanceof Error ? addError.message : 'Unable to add this product to your cart.')
+      showToast(
+        'error',
+        addError instanceof Error ? addError.message : 'Unable to add this product to your cart.',
+      )
     } finally {
       setIsPending(false)
     }
@@ -62,18 +71,11 @@ export default function ProductDetail({ productId }: ProductDetailProps) {
           </a>
         </div>
       )}
-      {isError && (
-        <p className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
-          {(error as Error)?.message ?? 'Unable to load product.'}
-        </p>
-      )}
-
       <ProductDetailCard
         product={product}
         isLoading={isLoading}
         isPending={isPending}
         onAddToCart={isAdmin ? undefined : () => void handleAddToCart()}
-        error={addError}
       />
     </section>
   )

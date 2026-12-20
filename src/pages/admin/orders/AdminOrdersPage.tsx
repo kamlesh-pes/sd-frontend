@@ -2,18 +2,22 @@ import { FormEvent, KeyboardEvent, useEffect, useRef, useState } from 'react'
 import AdminLayout from '../Layout'
 import Button from '../../../components/ui/Button'
 import Input from '../../../components/ui/Input'
+import Modal from '../../../components/ui/Modal'
 import OrderItemDetails from '../../../components/order/OrderItemDetails'
+import OrderListSkeleton from '../../../components/order/OrderListSkeleton'
+import OrderStatusBadge from '../../../components/order/OrderStatusBadge'
 import {
   getAdminOrder,
   listAdminOrders,
   updateAdminOrderStatus,
   type AdminOrderGroup,
-  type AdminOrderReport,
   type AdminOrderStatus,
   type UpdateAdminOrderStatusRequest,
 } from '../../../lib/api/admin/orders'
+import type { AdminOrderReport } from '../../../lib/api/admin/reports'
 import { formatDate } from '../../../lib/date'
 import { formatIndianCurrency } from '../../../lib/money'
+import { showToast } from '../../../components/ui/Toast'
 import '../../../components/product/ProductCard.css'
 
 const pageSize = 20
@@ -71,106 +75,107 @@ interface OrderStatusControlProps {
 
 function OrderStatusControl({ order, isUpdating, onUpdate }: OrderStatusControlProps) {
   const statuses = getAvailableStatuses(order.status)
-  const [selectedStatus, setSelectedStatus] = useState<AdminOrderStatus | ''>('')
+  const nextStatus = statuses.find((status) => status !== 'CANCELLED')
+  const canCancel = statuses.includes('CANCELLED')
   const [reason, setReason] = useState('')
-  const [isOpen, setIsOpen] = useState(false)
+  const [isCancelDialogOpen, setIsCancelDialogOpen] = useState(false)
 
   if (!statuses.length) {
     return <span className="text-muted-foreground">No further updates</span>
   }
 
-  const isCancellation = selectedStatus === 'CANCELLED'
-  const handleSubmit = async (event: FormEvent) => {
-    event.preventDefault()
-    if (!selectedStatus) {
+  const closeCancelDialog = () => {
+    if (isUpdating) {
       return
     }
 
-    const updated = await onUpdate(order.id, {
-      status: selectedStatus,
-      ...(reason.trim() ? { reason: reason.trim() } : {}),
-    })
+    setIsCancelDialogOpen(false)
+    setReason('')
+  }
+
+  const handleCancel = async (event: FormEvent) => {
+    event.preventDefault()
+    const trimmedReason = reason.trim()
+    if (!trimmedReason) {
+      return
+    }
+
+    const updated = await onUpdate(order.id, { status: 'CANCELLED', reason: trimmedReason })
     if (updated) {
-      setSelectedStatus('')
       setReason('')
-      setIsOpen(false)
+      setIsCancelDialogOpen(false)
     }
   }
 
   return (
-    <div className="w-full sm:w-auto">
-      <Button
-        type="button"
-        variant="secondary"
-        size="sm"
-        aria-expanded={isOpen}
-        aria-controls={`order-status-form-${order.id}`}
-        disabled={isUpdating}
-        onClick={() => setIsOpen((open) => !open)}
-      >
-        {isOpen ? 'Close status update' : 'Update status'}
-      </Button>
-      {isOpen && (
-        <form
-          id={`order-status-form-${order.id}`}
-          aria-label={`Update status for order ${order.id}`}
-          className="mt-3 w-full max-w-sm space-y-3 rounded-lg border border-border bg-background p-4 sm:min-w-72"
-          onSubmit={(event) => void handleSubmit(event)}
+    <div className="flex flex-wrap items-center justify-end gap-2">
+      {nextStatus && (
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          className="app-button-status-action"
+          disabled={isUpdating}
+          isLoading={isUpdating}
+          onClick={() => void onUpdate(order.id, { status: nextStatus })}
         >
-          <label className="block text-sm font-medium text-foreground" htmlFor={`order-status-${order.id}`}>
-            Next status
-            <select
-              id={`order-status-${order.id}`}
-              aria-label={`Next status for order ${order.id}`}
-              className="mt-2 w-full rounded-md border border-border bg-surface px-3 py-2 text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              value={selectedStatus}
-              onChange={(event) => {
-                setSelectedStatus(statuses.find((status) => status === event.target.value) ?? '')
-                setReason('')
-              }}
-              disabled={isUpdating}
-            >
-              <option value="">Select next status</option>
-              {statuses.map((status) => (
-                <option key={status} value={status}>{formatStatus(status)}</option>
-              ))}
-            </select>
-          </label>
-          {selectedStatus && (
-            <Input
-              id={`order-status-reason-${order.id}`}
-              label={isCancellation ? 'Cancellation reason' : 'Reason (optional)'}
-              value={reason}
-              onChange={(event) => setReason(event.target.value)}
-              required={isCancellation}
-              disabled={isUpdating}
-            />
-          )}
+          Move to {formatStatus(nextStatus)}
+        </Button>
+      )}
+      {canCancel && (
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          className="app-button-cancel-action"
+          disabled={isUpdating}
+          onClick={() => {
+            setReason('')
+            setIsCancelDialogOpen(true)
+          }}
+        >
+          Cancel order
+        </Button>
+      )}
+      <Modal
+        isOpen={isCancelDialogOpen}
+        onClose={closeCancelDialog}
+        title={`Cancel order ${order.id}`}
+      >
+        <form
+          aria-label={`Cancel order form for order ${order.id}`}
+          className="space-y-4"
+          onSubmit={(event) => void handleCancel(event)}
+        >
+          <Input
+            id={`order-status-reason-${order.id}`}
+            label="Cancellation reason"
+            value={reason}
+            onChange={(event) => setReason(event.target.value)}
+            required
+            disabled={isUpdating}
+          />
           <div className="flex flex-wrap gap-2">
             <Button
               type="submit"
-              size="sm"
-              disabled={!selectedStatus || isUpdating || (isCancellation && !reason.trim())}
+              variant="secondary"
+              className="app-button-cancel-action"
+              disabled={isUpdating || !reason.trim()}
               isLoading={isUpdating}
             >
-              Save status
+              Confirm cancellation
             </Button>
             <Button
               type="button"
               variant="secondary"
-              size="sm"
               disabled={isUpdating}
-              onClick={() => {
-                setIsOpen(false)
-                setSelectedStatus('')
-                setReason('')
-              }}
+              onClick={closeCancelDialog}
             >
-              Cancel
+              Keep order
             </Button>
           </div>
         </form>
-      )}
+      </Modal>
     </div>
   )
 }
@@ -196,32 +201,32 @@ function OrdersCards({
         >
           <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <p className="text-sm text-muted-foreground">{formatDate(order.createdAt)}</p>
+              <p className="cursor-default text-sm text-muted-foreground">{formatDate(order.createdAt)}</p>
               <h2
                 id={`admin-order-${order.id}`}
-                className="mt-1 break-all font-mono text-xs text-muted-foreground"
+                className="mt-1 break-all cursor-default font-mono text-xs text-muted-foreground"
               >
                 {order.id}
               </h2>
             </div>
-            <div className="flex items-center gap-3">
-              <span className="rounded-full bg-muted px-2 py-1 text-xs font-medium text-foreground">
+            <div className="flex flex-wrap items-center justify-end gap-3">
+              <OrderStatusBadge status={order.status ?? ''} createdAt={order.createdAt}>
                 {formatStatus(order.status)}
-              </span>
-              <strong className="text-lg font-semibold text-foreground">
-                {order.total === undefined ? '-' : formatIndianCurrency(order.total)}
-              </strong>
+              </OrderStatusBadge>
+              <OrderStatusControl
+                order={order}
+                isUpdating={updatingOrderId === order.id}
+                onUpdate={onStatusUpdate}
+              />
             </div>
           </header>
 
           <OrderItemDetails orderId={order.id} loadOrder={getAdminOrder} />
 
           <div className="mt-4 flex justify-end border-t border-border pt-4">
-            <OrderStatusControl
-              order={order}
-              isUpdating={updatingOrderId === order.id}
-              onUpdate={onStatusUpdate}
-            />
+            <strong className="cursor-default text-lg font-semibold text-foreground">
+              {order.total === undefined ? '-' : formatIndianCurrency(order.total)}
+            </strong>
           </div>
         </article>
       ))}
@@ -237,8 +242,6 @@ export default function AdminOrdersPage() {
   const [totalPages, setTotalPages] = useState(1)
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [statusError, setStatusError] = useState<string | null>(null)
-  const [statusMessage, setStatusMessage] = useState<string | null>(null)
   const [updatingOrderId, setUpdatingOrderId] = useState<string | null>(null)
   const [retry, setRetry] = useState(0)
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([])
@@ -263,7 +266,9 @@ export default function AdminOrdersPage() {
       })
       .catch((loadError: unknown) => {
         if (active) {
-          setError(loadError instanceof Error ? loadError.message : 'Unable to load orders.')
+          const message = loadError instanceof Error ? loadError.message : 'Unable to load orders.'
+          setError(message)
+          showToast('error', message)
         }
       })
       .finally(() => {
@@ -280,7 +285,6 @@ export default function AdminOrdersPage() {
   const selectGroup = (group: AdminOrderGroup) => {
     setSelectedGroup(group)
     setPage(0)
-    setStatusError(null)
   }
 
   const handleTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>, currentIndex: number) => {
@@ -307,21 +311,19 @@ export default function AdminOrdersPage() {
     id: string,
     request: UpdateAdminOrderStatusRequest
   ): Promise<boolean> => {
-    setStatusError(null)
-    setStatusMessage(null)
     setUpdatingOrderId(id)
     try {
       const updatedOrder = await updateAdminOrderStatus(id, request)
       setOrders((current) => current.map((order) =>
         order.id === id ? { ...order, status: updatedOrder.status } : order
       ))
-      setStatusMessage(`Order ${id} status updated to ${formatStatus(updatedOrder.status)}.`)
+      showToast('success', `Order ${id} status updated to ${formatStatus(updatedOrder.status)}.`)
       setSelectedGroup(getOrderGroupForStatus(updatedOrder.status))
       setPage(0)
       setRetry((value) => value + 1)
       return true
     } catch (updateError) {
-      setStatusError(updateError instanceof Error ? updateError.message : 'Unable to update order status.')
+      showToast('error', updateError instanceof Error ? updateError.message : 'Unable to update order status.')
       return false
     } finally {
       setUpdatingOrderId(null)
@@ -331,15 +333,12 @@ export default function AdminOrdersPage() {
   return (
     <AdminLayout title="Orders">
       {error && (
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-md border border-destructive/30 bg-destructive/5 p-3">
-          <p role="alert" className="text-sm text-destructive">{error}</p>
+        <div className="mb-4 flex justify-end">
           <Button type="button" variant="secondary" size="sm" onClick={() => setRetry((value) => value + 1)}>
             Retry
           </Button>
         </div>
       )}
-      {statusError && <p role="alert" className="mb-4 text-sm text-destructive">{statusError}</p>}
-      {statusMessage && <p role="status" className="mb-4 text-sm text-green-700">{statusMessage}</p>}
 
       {!error && (
         <>
@@ -381,7 +380,7 @@ export default function AdminOrdersPage() {
             className="pt-4"
           >
             {isLoading ? (
-              <p role="status" className="text-sm text-muted-foreground">Loading orders...</p>
+              <OrderListSkeleton label="Loading orders" />
             ) : orders.length === 0 ? (
               <p className="rounded-lg border border-border bg-surface p-5 text-sm text-muted-foreground">
                 No orders found in {orderTabs.find((tab) => tab.group === selectedGroup)?.label}.

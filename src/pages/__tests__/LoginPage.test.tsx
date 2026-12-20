@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import ToastViewport from '../../components/ui/Toast'
 import LoginPage from '../LoginPage'
 
 const mockLogin = vi.fn()
@@ -22,10 +23,10 @@ describe('LoginPage', () => {
   it('logs in and returns to the requested internal page', async () => {
     mockLogin.mockResolvedValue(undefined)
     const onLoginSuccess = vi.fn()
-    render(<LoginPage returnPath="/admin/products" onLoginSuccess={onLoginSuccess} />)
+    render(<><ToastViewport /><LoginPage returnPath="/admin/products" onLoginSuccess={onLoginSuccess} /></>)
 
-    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'admin@example.com' } })
-    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'password' } })
+    fireEvent.change(screen.getByLabelText(/^Email/), { target: { value: 'admin@example.com' } })
+    fireEvent.change(screen.getByLabelText(/^Password/), { target: { value: 'password' } })
     fireEvent.click(screen.getByRole('button', { name: 'Log in' }))
 
     await waitFor(() => {
@@ -37,10 +38,10 @@ describe('LoginPage', () => {
   it('does not allow an external return URL', async () => {
     mockLogin.mockResolvedValue(undefined)
     const onLoginSuccess = vi.fn()
-    render(<LoginPage returnPath="//attacker.example" onLoginSuccess={onLoginSuccess} />)
+    render(<><ToastViewport /><LoginPage returnPath="//attacker.example" onLoginSuccess={onLoginSuccess} /></>)
 
-    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'user@example.com' } })
-    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'password' } })
+    fireEvent.change(screen.getByLabelText(/^Email/), { target: { value: 'user@example.com' } })
+    fireEvent.change(screen.getByLabelText(/^Password/), { target: { value: 'password' } })
     fireEvent.click(screen.getByRole('button', { name: 'Log in' }))
 
     await waitFor(() => expect(onLoginSuccess).toHaveBeenCalledWith('/'))
@@ -48,10 +49,10 @@ describe('LoginPage', () => {
 
   it('shows backend login errors', async () => {
     mockLogin.mockRejectedValue(new Error('Invalid credentials'))
-    render(<LoginPage onLoginSuccess={vi.fn()} />)
+    render(<><ToastViewport /><LoginPage onLoginSuccess={vi.fn()} /></>)
 
-    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'user@example.com' } })
-    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'wrong' } })
+    fireEvent.change(screen.getByLabelText(/^Email/), { target: { value: 'user@example.com' } })
+    fireEvent.change(screen.getByLabelText(/^Password/), { target: { value: 'wrong' } })
     fireEvent.click(screen.getByRole('button', { name: 'Log in' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Invalid credentials')
@@ -59,14 +60,14 @@ describe('LoginPage', () => {
 
   it('submits the registration fields and prompts for email verification', async () => {
     mockRegisterUser.mockResolvedValue(undefined)
-    render(<LoginPage onLoginSuccess={vi.fn()} />)
+    render(<><ToastViewport /><LoginPage onLoginSuccess={vi.fn()} /></>)
 
     fireEvent.click(screen.getByRole('button', { name: 'Create an account' }))
-    fireEvent.change(screen.getByLabelText('First name'), { target: { value: 'Jane' } })
-    fireEvent.change(screen.getByLabelText('Last name'), { target: { value: 'Doe' } })
-    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'jane@example.com' } })
-    fireEvent.change(screen.getByLabelText('Phone (optional)'), { target: { value: '+15551234567' } })
-    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'strong-password' } })
+    fireEvent.change(screen.getByLabelText(/^First name/), { target: { value: 'Jane' } })
+    fireEvent.change(screen.getByLabelText(/^Last name/), { target: { value: 'Doe' } })
+    fireEvent.change(screen.getByLabelText(/^Email/), { target: { value: 'jane@example.com' } })
+    fireEvent.change(screen.getByLabelText(/^Phone/), { target: { value: '+15551234567' } })
+    fireEvent.change(screen.getByLabelText(/^Password/), { target: { value: 'strong-password' } })
     fireEvent.click(screen.getByRole('button', { name: 'Create account' }))
 
     await waitFor(() => {
@@ -84,13 +85,13 @@ describe('LoginPage', () => {
 
   it('omits the optional phone number when not provided', async () => {
     mockRegisterUser.mockResolvedValue(undefined)
-    render(<LoginPage onLoginSuccess={vi.fn()} />)
+    render(<><ToastViewport /><LoginPage onLoginSuccess={vi.fn()} /></>)
 
     fireEvent.click(screen.getByRole('button', { name: 'Create an account' }))
-    fireEvent.change(screen.getByLabelText('First name'), { target: { value: 'Jane' } })
-    fireEvent.change(screen.getByLabelText('Last name'), { target: { value: 'Doe' } })
-    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'jane@example.com' } })
-    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'strong-password' } })
+    fireEvent.change(screen.getByLabelText(/^First name/), { target: { value: 'Jane' } })
+    fireEvent.change(screen.getByLabelText(/^Last name/), { target: { value: 'Doe' } })
+    fireEvent.change(screen.getByLabelText(/^Email/), { target: { value: 'jane@example.com' } })
+    fireEvent.change(screen.getByLabelText(/^Password/), { target: { value: 'strong-password' } })
     fireEvent.click(screen.getByRole('button', { name: 'Create account' }))
 
     await waitFor(() => {

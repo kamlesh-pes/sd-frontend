@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { Product } from '../../lib/api/products'
 import { formatIndianCurrency, isFreeShipping } from '../../lib/money'
+import { showToast } from '../ui/Toast'
 import FreeShippingBadge from '../ui/FreeShippingBadge'
 import './ProductCard.css'
 
@@ -14,7 +15,6 @@ interface ProductCardProps {
 export function ProductCard({ product, onAddToCart }: ProductCardProps) {
   const [isAdding, setIsAdding] = useState(false)
   const [isAdded, setIsAdded] = useState(false)
-  const [error, setError] = useState<string | null>(null)
   const price = product.price ?? '0.00'
   const mrp = product.basePrice
   const hasDiscount = product.price !== undefined && mrp !== undefined && Number(mrp) > Number(price)
@@ -66,12 +66,15 @@ export function ProductCard({ product, onAddToCart }: ProductCardProps) {
               disabled={isAdding || (product.stock !== undefined && Number(product.stock) <= 0)}
               onClick={async () => {
                 setIsAdding(true)
-                setError(null)
                 try {
                   await onAddToCart(product)
                   setIsAdded(true)
+                  showToast('success', `${product.name} added to cart.`)
                 } catch (addError) {
-                  setError(addError instanceof Error ? addError.message : 'Unable to add this product to your cart.')
+                  showToast(
+                    'error',
+                    addError instanceof Error ? addError.message : 'Unable to add this product to your cart.',
+                  )
                 } finally {
                   setIsAdding(false)
                 }
@@ -92,7 +95,6 @@ export function ProductCard({ product, onAddToCart }: ProductCardProps) {
             </button>
           )}
         </div>
-        {error && <p role="alert" className="product-card__error">{error}</p>}
       </div>
     </article>
   )

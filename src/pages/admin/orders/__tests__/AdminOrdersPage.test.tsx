@@ -58,20 +58,25 @@ describe('AdminOrdersPage', () => {
   it('shows order cards with customer-style item details and backend total', async () => {
     render(<AdminOrdersPage />)
 
+    expect(screen.getByRole('main')).toHaveClass('cursor-default')
     await screen.findByText('Quantity: 2')
     const card = await screen.findByRole('article', { name: /order-123/i })
     expect(card).toHaveTextContent('01-Dec-2026')
     expect(card).toHaveTextContent('CONFIRMED')
     expect(card).toHaveTextContent('Quantity: 2')
     expect(card).toHaveTextContent('Effective price per item: ₹79.50')
-    expect(card).toHaveTextContent('Item total: ₹159.00')
+    expect(within(card).getByText('Item total: ₹159.00')).toHaveClass('cursor-default')
     expect(card).toHaveTextContent('₹159.00')
     expect(within(card).getByRole('img', { name: 'Keyboard' })).toHaveAttribute(
       'src',
       '/media/products/keyboard.webp'
     )
     expect(within(card).queryByRole('combobox')).not.toBeInTheDocument()
-    expect(within(card).getByRole('button', { name: 'Update status' })).toBeInTheDocument()
+    const nextStatusButton = within(card).getByRole('button', { name: 'Move to PACKED' })
+    expect(nextStatusButton.classList.contains('app-button-status-action')).toBe(true)
+    expect(nextStatusButton.classList.contains('app-button-primary')).toBe(false)
+    expect(card.firstElementChild?.contains(nextStatusButton)).toBe(true)
+    expect(card.lastElementChild?.textContent).toContain('₹159.00')
   })
 
   it('loads category tabs from server-filtered order groups', async () => {
@@ -118,9 +123,8 @@ describe('AdminOrdersPage', () => {
     await user.click(await screen.findByRole('button', { name: 'Next' }))
 
     const card = await screen.findByRole('article', { name: /order-21/i })
-    await user.click(within(card).getByRole('button', { name: 'Update status' }))
-    expect(within(card).queryByRole('option', { name: 'CANCELLED' })).not.toBeInTheDocument()
-    expect(within(card).getByRole('option', { name: 'OUT FOR DELIVERY' })).toBeInTheDocument()
+    expect(within(card).getByRole('button', { name: 'Move to OUT FOR DELIVERY' })).toBeInTheDocument()
+    expect(within(card).queryByRole('button', { name: 'Cancel order' })).not.toBeInTheDocument()
     await waitFor(() => {
       expect(listAdminOrders).toHaveBeenLastCalledWith({
         page: 1,
@@ -135,13 +139,7 @@ describe('AdminOrdersPage', () => {
     render(<AdminOrdersPage />)
 
     const card = await screen.findByRole('article', { name: /order-123/i })
-    await user.click(within(card).getByRole('button', { name: 'Update status' }))
-    const statusSelect = within(card).getByRole('combobox', { name: 'Next status for order order-123' })
-    expect(statusSelect).toHaveValue('')
-    expect(within(card).queryByRole('option', { name: 'SHIPPED' })).not.toBeInTheDocument()
-
-    await user.selectOptions(statusSelect, 'PACKED')
-    await user.click(within(card).getByRole('button', { name: 'Save status' }))
+    await user.click(within(card).getByRole('button', { name: 'Move to PACKED' }))
 
     await waitFor(() => {
       expect(updateAdminOrderStatus).toHaveBeenCalledWith('order-123', { status: 'PACKED' })
@@ -153,13 +151,11 @@ describe('AdminOrdersPage', () => {
     const user = userEvent.setup()
     render(<AdminOrdersPage />)
 
-    const card = await screen.findByRole('article', { name: /order-123/i })
-    await user.click(within(card).getByRole('button', { name: 'Update status' }))
-    await user.selectOptions(
-      within(card).getByRole('combobox', { name: 'Next status for order order-123' }),
-      'CANCELLED'
-    )
-    const updateButton = within(card).getByRole('button', { name: 'Save status' })
+    await screen.findByRole('article', { name: /order-123/i })
+    const cancelButton = screen.getByRole('button', { name: 'Cancel order' })
+    expect(cancelButton.classList.contains('app-button-cancel-action')).toBe(true)
+    await user.click(cancelButton)
+    const updateButton = screen.getByRole('button', { name: 'Confirm cancellation' })
     expect(updateButton).toBeDisabled()
 
     await user.type(screen.getByLabelText(/cancellation reason/i), 'Customer requested cancellation')

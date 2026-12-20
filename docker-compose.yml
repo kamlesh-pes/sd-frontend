@@ -1,0 +1,16 @@
+services:
+  frontend:
+    build:
+      context: .
+    image: sd-frontend
+    ports:
+      - "8081:80"
+    environment:
+      BACKEND_URL: http://sahastra-backend:8080
+    networks:
+      - sahastra-network
+
+networks:
+  sahastra-network:
+    external: true
+    name: sd-backend_sahastra-network

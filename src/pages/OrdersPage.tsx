@@ -1,9 +1,12 @@
 import { FormEvent, useEffect, useState } from 'react'
 import Button from '../components/ui/Button'
-import { cancelOrder, getOrder, listOrders } from '../lib/api/orders'
+import { cancelOrder, listOrders } from '../lib/api/orders'
 import OrderItemDetails, { type OrderItemSummary } from '../components/order/OrderItemDetails'
+import OrderListSkeleton from '../components/order/OrderListSkeleton'
+import OrderStatusBadge from '../components/order/OrderStatusBadge'
 import { formatDate } from '../lib/date'
 import { formatIndianCurrency } from '../lib/money'
+import { showToast } from '../components/ui/Toast'
 import '../components/product/ProductCard.css'
 
 export interface OrderSummaryRecord {
@@ -29,8 +32,6 @@ export default function OrdersPage({ orders: initialOrders, showConfirmation = f
   const [cancellingOrderId, setCancellingOrderId] = useState<string | null>(null)
   const [cancelReason, setCancelReason] = useState('')
   const [isCancelling, setIsCancelling] = useState(false)
-  const [cancelError, setCancelError] = useState<string | null>(null)
-  const [cancelMessage, setCancelMessage] = useState<string | null>(null)
 
   useEffect(() => {
     if (initialOrders !== undefined) {
@@ -52,7 +53,9 @@ export default function OrdersPage({ orders: initialOrders, showConfirmation = f
       })
       .catch((loadError: unknown) => {
         if (active) {
-          setError(loadError instanceof Error ? loadError.message : 'Unable to load your orders.')
+          const message = loadError instanceof Error ? loadError.message : 'Unable to load your orders.'
+          setError(message)
+          showToast('error', message)
         }
       })
       .finally(() => {
@@ -66,21 +69,25 @@ export default function OrdersPage({ orders: initialOrders, showConfirmation = f
     }
   }, [initialOrders, page])
 
+  useEffect(() => {
+    if (showConfirmation) {
+      showToast('success', 'Order placed successfully.')
+    }
+  }, [showConfirmation])
+
   const handleCancel = async (event: FormEvent, order: OrderSummaryRecord) => {
     event.preventDefault()
     if (!cancelReason.trim()) {
       return
     }
 
-    setCancelError(null)
-    setCancelMessage(null)
     setIsCancelling(true)
     try {
       await cancelOrder(order.id, cancelReason.trim())
       setOrders((current) => current.map((item) =>
         item.id === order.id ? { ...item, status: 'CANCELLED', cancelEligible: false } : item
       ))
-      setCancelMessage(`Order ${order.id} cancelled.`)
+      showToast('success', `Order ${order.id} cancelled.`)
       setCancellingOrderId(null)
       setCancelReason('')
 
@@ -89,13 +96,14 @@ export default function OrdersPage({ orders: initialOrders, showConfirmation = f
         setOrders(response.items)
         setTotalPages(response.totalPages)
       } catch {
-        setCancelError('The order was cancelled, but order history could not be refreshed.')
+        showToast('error', 'The order was cancelled, but order history could not be refreshed.')
       }
     } catch (cancelRequestError) {
-      setCancelError(
+      showToast(
+        'error',
         cancelRequestError instanceof Error
           ? cancelRequestError.message
-          : 'Unable to cancel this order.'
+          : 'Unable to cancel this order.',
       )
     } finally {
       setIsCancelling(false)
@@ -111,15 +119,7 @@ export default function OrdersPage({ orders: initialOrders, showConfirmation = f
     <main className="mx-auto max-w-6xl px-4 py-8">
       <h1 className="mb-6 text-3xl font-bold text-foreground">Order history</h1>
 
-      {showConfirmation && (
-        <p role="status" className="mb-6 rounded-md border border-green-500/30 bg-green-500/5 p-3 text-sm text-green-700">
-          Order placed successfully.
-        </p>
-      )}
-      {error && <p role="alert" className="mb-4 text-sm text-destructive">{error}</p>}
-      {cancelError && <p role="alert" className="mb-4 text-sm text-destructive">{cancelError}</p>}
-      {cancelMessage && <p role="status" className="mb-4 text-sm text-green-700">{cancelMessage}</p>}
-      {isLoading && <p role="status" className="text-sm text-muted-foreground">Loading your orders...</p>}
+      {isLoading && <OrderListSkeleton label="Loading your orders" />}
       {!isLoading && !error && orders.length === 0 && <p className="text-muted-foreground">No orders yet.</p>}
 
       <div className="space-y-8">
@@ -131,15 +131,15 @@ export default function OrdersPage({ orders: initialOrders, showConfirmation = f
                 <article key={order.id} className="product-card p-5">
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div>
-                      <p className="text-sm text-muted-foreground">{formatDate(order.createdAt)}</p>
-                      <p className="mt-1 break-all font-mono text-xs text-muted-foreground">{order.id}</p>
+                      <p className="cursor-default text-sm text-muted-foreground">{formatDate(order.createdAt)}</p>
+                      <p className="mt-1 break-all cursor-default font-mono text-xs text-muted-foreground">{order.id}</p>
                     </div>
 
                     <div className="flex items-center gap-3">
-                      <span className="rounded-full bg-muted px-2 py-1 text-xs font-medium text-foreground">
+                      <OrderStatusBadge status={order.status} createdAt={order.createdAt}>
                         {order.status}
-                      </span>
-                      <strong className="text-lg font-semibold text-foreground">{formatIndianCurrency(order.total)}</strong>
+                      </OrderStatusBadge>
+                      <strong className="cursor-default text-lg font-semibold text-foreground">{formatIndianCurrency(order.total)}</strong>
                     </div>
                   </div>
 
@@ -155,7 +155,6 @@ export default function OrdersPage({ orders: initialOrders, showConfirmation = f
                         onClick={() => {
                           setCancellingOrderId(order.id)
                           setCancelReason('')
-                          setCancelError(null)
                         }}
                       >
                         Cancel order

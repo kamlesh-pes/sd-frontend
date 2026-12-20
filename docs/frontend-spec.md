@@ -39,6 +39,7 @@ List: ID, date, status, backend-provided order total and cancellation eligibilit
 Detail: items, quantities, unit prices, shipping address, timeline:
 `Ordered → Confirmed → Packed → Shipped → Out for Delivery → Delivered`
 or `Cancelled`.
+Use distinct status colors for pending, confirmed, packed, out for delivery, and delivered orders. Highlight pending orders created more than 24 hours ago in red as “Pending > 1 Day”; this is a display hint only and does not change the backend order status.
 After order creation, navigate customers to order history. Show cancellation only when the backend marks the order eligible; the backend enforces the 24-hour and pre-shipment rules.
 
 Customer cannot edit order status.
@@ -49,11 +50,12 @@ After 24 hours or shipped: show Contact Support. Support request does not cancel
 
 ## Admin
 Separate `/admin/**` layout:
-- Product CRUD
+- Dashboard order totals and requested status counts are selected by period (`last 1 day`, `last 1 week`, `last 30 days`, current month, or previous month). Month filters use UTC calendar-month boundaries. Render status counts as a bar chart using the matching order-status badge colors. Show the top five products for the last 7 or 30 days (excluding cancelled orders) and an active out-of-stock list configurable to 5, 10, or 20 products.
+- Product CRUD; inventory is shown in a table with base price, effective price, and stock quantity. Separate active and inactive product tabs use server-side filtering and independent pagination, defaulting to 20 records per page with a configurable page size. Inactive products can be reactivated from their list. Create and edit forms open in a scrollable modal overlay. Discounts are managed in the product form.
 - Product forms include a tax percentage in product create/update requests, defaulting to 18% and editable from 0-100%. The discounted effective price is tax-inclusive; the admin preview separates the included tax from the remaining value.
 - Stock
 - Discounts
-- Order cards with item snapshots, effective prices, and lifecycle status updates through a compact action form; show Active Orders (Pending, Confirmed, Packed), In Transit / Completed Orders (Shipped, Out for Delivery, Delivered), and Cancelled Orders as server-filtered tabs with independent pagination; cancellation reasons are enforced by the backend
+- Order cards with item snapshots, effective prices, direct buttons for valid next lifecycle transitions, and a cancellation-reason dialog; show Active Orders (Pending, Confirmed, Packed), In Transit / Completed Orders (Shipped, Out for Delivery, Delivered), and Cancelled Orders as server-filtered tabs with independent pagination; cancellation reasons are enforced by the backend
 - Order/cancellation reports
 - CSV export
 - Audit log

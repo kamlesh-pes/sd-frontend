@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { getOrder } from '../../lib/api/orders'
 import { fetchProduct } from '../../lib/api/products'
 import { formatCentsAsMoney, formatIndianCurrency, parseMoneyToCents } from '../../lib/money'
+import { showToast } from '../ui/Toast'
 
 export interface OrderItemSummary {
   id?: string
@@ -190,7 +191,9 @@ export default function OrderItemDetails({
       })
       .catch((loadError: unknown) => {
         if (active) {
-          setError(loadError instanceof Error ? loadError.message : 'Unable to load item details.')
+          const message = loadError instanceof Error ? loadError.message : 'Unable to load item details.'
+          setError(message)
+          showToast('error', message)
         }
       })
       .finally(() => {
@@ -209,7 +212,7 @@ export default function OrderItemDetails({
   }
 
   if (error) {
-    return <p role="alert" className="mt-4 text-sm text-destructive">{error}</p>
+    return null
   }
 
   if (!items?.length) {
@@ -227,19 +230,19 @@ export default function OrderItemDetails({
           return (
             <li
               key={item.id ?? `${orderId}-item-${index}`}
-              className="flex flex-col gap-2 rounded-md border border-border p-3 sm:flex-row sm:items-center sm:justify-between"
+              className="flex cursor-default flex-col gap-2 rounded-md border border-border p-3 sm:flex-row sm:items-center sm:justify-between"
             >
               <div className="flex items-center gap-3">
                 <OrderItemImage item={item} />
                 <div>
-                  <p className="font-medium text-foreground">{item.name}</p>
-                  <p className="text-sm text-muted-foreground">Quantity: {item.quantity}</p>
-                  <p className="text-sm text-muted-foreground">
+                  <p className="cursor-default font-medium text-foreground">{item.name}</p>
+                  <p className="cursor-default text-sm text-muted-foreground">Quantity: {item.quantity}</p>
+                  <p className="cursor-default text-sm text-muted-foreground">
                     Effective price per item: {formatIndianCurrency(item.unitPrice)}
                   </p>
                 </div>
               </div>
-              <p className="text-sm font-semibold text-foreground">
+              <p className="cursor-default text-sm font-semibold text-foreground">
                 Item total: {itemTotal === null ? 'Unavailable' : formatIndianCurrency(itemTotal)}
               </p>
             </li>

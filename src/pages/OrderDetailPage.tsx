@@ -3,6 +3,7 @@ import Button from '../components/ui/Button'
 import OrderTimeline from '../components/order/OrderTimeline'
 import { cancelOrder, createSupportRequest } from '../lib/api/orders'
 import { formatIndianCurrency } from '../lib/money'
+import { showToast } from '../components/ui/Toast'
 
 export interface OrderDetailShippingAddress {
   fullName: string
@@ -41,7 +42,6 @@ export default function OrderDetailPage({ order }: OrderDetailPageProps) {
   const [cancelReason, setCancelReason] = useState('')
   const [supportMessage, setSupportMessage] = useState('')
   const [localStatus, setLocalStatus] = useState(order?.status ?? '')
-  const [actionMessage, setActionMessage] = useState('')
 
   if (!order) {
     return <p className="p-8 text-muted-foreground">No order selected.</p>
@@ -56,9 +56,13 @@ export default function OrderDetailPage({ order }: OrderDetailPageProps) {
       return
     }
 
-    await cancelOrder(order.id, cancelReason.trim())
-    setLocalStatus('Cancelled')
-    setActionMessage('Order cancelled')
+    try {
+      await cancelOrder(order.id, cancelReason.trim())
+      setLocalStatus('Cancelled')
+      showToast('success', 'Order cancelled.')
+    } catch (cancelError) {
+      showToast('error', cancelError instanceof Error ? cancelError.message : 'Unable to cancel this order.')
+    }
   }
 
   const handleSupport = async (event: FormEvent) => {
@@ -67,8 +71,12 @@ export default function OrderDetailPage({ order }: OrderDetailPageProps) {
       return
     }
 
-    await createSupportRequest(order.id, supportMessage.trim())
-    setActionMessage('Support request sent')
+    try {
+      await createSupportRequest(order.id, supportMessage.trim())
+      showToast('success', 'Support request sent.')
+    } catch (supportError) {
+      showToast('error', supportError instanceof Error ? supportError.message : 'Unable to send support request.')
+    }
   }
 
   return (
@@ -120,12 +128,6 @@ export default function OrderDetailPage({ order }: OrderDetailPageProps) {
           )}
         </aside>
       </div>
-
-      {actionMessage && (
-        <p className="mt-4 rounded-md border border-green-500/30 bg-green-500/5 p-3 text-sm text-green-700">
-          {actionMessage}
-        </p>
-      )}
 
       {isCancellable && activeStatus !== 'Cancelled' && (
         <section className="mt-8 rounded-xl border border-border bg-surface p-5">

@@ -3,11 +3,12 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { http, HttpResponse } from 'msw'
 import ProductManagementPage from '../pages/admin/products/ProductManagementPage'
+import ToastViewport from '../components/ui/Toast'
 import { server } from '../test/server'
 
 describe('Admin product management integration', () => {
   it('loads products and shows the admin inventory', async () => {
-    render(<ProductManagementPage />)
+    render(<><ToastViewport /><ProductManagementPage /></>)
 
     await waitFor(() => {
       expect(screen.getByText('Laptop Pro')).toBeInTheDocument()
@@ -17,7 +18,7 @@ describe('Admin product management integration', () => {
   })
 
   it('opens the create product form', async () => {
-    render(<ProductManagementPage />)
+    render(<><ToastViewport /><ProductManagementPage /></>)
 
     await userEvent.click(screen.getByRole('button', { name: /add product/i }))
 
@@ -49,7 +50,7 @@ describe('Admin product management integration', () => {
       })
     )
 
-    render(<ProductManagementPage />)
+    render(<><ToastViewport /><ProductManagementPage /></>)
 
     expect(screen.queryByLabelText(/Category name/)).not.toBeInTheDocument()
     expect(screen.queryByLabelText(/Brand name/)).not.toBeInTheDocument()
@@ -59,13 +60,13 @@ describe('Admin product management integration', () => {
     await user.type(await screen.findByLabelText(/Category name/), 'Home')
     await user.type(screen.getByLabelText(/Slug/, { selector: 'input#new-category-slug' }), 'home')
     await user.click(screen.getByRole('button', { name: 'Create category' }))
-    expect((await screen.findByRole('status')).textContent).toContain('Category created.')
+    expect(await screen.findByText('Category created.')).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Add brand' }))
     await user.type(await screen.findByLabelText(/Brand name/), 'Example Brand')
     await user.type(screen.getByLabelText(/Slug/, { selector: 'input#new-brand-slug' }), 'example-brand')
     await user.click(screen.getByRole('button', { name: 'Create brand' }))
-    expect((await screen.findByRole('status')).textContent).toContain('Brand created.')
+    expect(await screen.findByText('Brand created.')).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: /add product/i }))
     expect(await screen.findByRole('option', { name: 'Home' })).toBeTruthy()

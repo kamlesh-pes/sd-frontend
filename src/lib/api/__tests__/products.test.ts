@@ -163,12 +163,13 @@ describe('product API response handling', () => {
       })
     )
 
-    await expect(listAdminProducts({ page: 1, size: 30, query: '  Mouse  ' })).resolves.toMatchObject({
+    await expect(listAdminProducts({ page: 1, size: 30, query: '  Mouse  ', active: false })).resolves.toMatchObject({
       items: [{ id: 'p-1', name: 'Wireless Mouse' }],
       page: 1,
     })
     expect(requestedUrl?.searchParams.get('query')).toBe('Mouse')
     expect(requestedUrl?.searchParams.get('page')).toBe('1')
     expect(requestedUrl?.searchParams.get('size')).toBe('30')
+    expect(requestedUrl?.searchParams.get('active')).toBe('false')
   })
 })

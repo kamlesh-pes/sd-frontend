@@ -3,6 +3,7 @@ import { useStore } from 'zustand'
 import { addCartItem, getCart, normalizeCartItems } from '../lib/api/cart'
 import type { Product } from '../lib/api/products'
 import { guestCartStore } from '../state/guestCart'
+import { showToast } from '../components/ui/Toast'
 
 export function useCustomerCart(isAuthenticated: boolean, isAdmin: boolean) {
   const guestItems = useStore(guestCartStore, (state) => state.items)
@@ -30,7 +31,9 @@ export function useCustomerCart(isAuthenticated: boolean, isAdmin: boolean) {
         })
         .catch((loadError: unknown) => {
           if (active) {
-            setError(loadError instanceof Error ? loadError.message : 'Unable to load your cart.')
+            const message = loadError instanceof Error ? loadError.message : 'Unable to load your cart.'
+            setError(message)
+            showToast('error', message)
           }
         })
     }

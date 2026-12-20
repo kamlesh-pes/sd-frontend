@@ -8,6 +8,7 @@ import { resolveCartItemImages } from '../lib/cartImages'
 import { formatIndianCurrency } from '../lib/money'
 import { guestCartStore } from '../state/guestCart'
 import Skeleton from '../components/ui/Skeleton'
+import { showToast } from '../components/ui/Toast'
 
 async function fetchCartWithImages(): Promise<{ items: CartViewItem[]; failed: boolean }> {
   return resolveCartItemImages(normalizeCartItems(await getCart()))
@@ -21,12 +22,13 @@ export function CartPage() {
   const [isLoading, setIsLoading] = useState(isAuthenticated && !isAdmin)
   const [busyProductId, setBusyProductId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [imageError, setImageError] = useState(false)
 
   const loadServerCart = useCallback(async () => {
     const resolution = await fetchCartWithImages()
     setServerItems(resolution.items)
-    setImageError(resolution.failed)
+    if (resolution.failed) {
+      showToast('error', 'Some product images could not be loaded.')
+    }
     setError(null)
   }, [])
 
@@ -43,13 +45,17 @@ export function CartPage() {
       .then((resolution) => {
         if (active) {
           setServerItems(resolution.items)
-          setImageError(resolution.failed)
+          if (resolution.failed) {
+            showToast('error', 'Some product images could not be loaded.')
+          }
           setError(null)
         }
       })
       .catch((loadError: unknown) => {
         if (active) {
-          setError(loadError instanceof Error ? loadError.message : 'Unable to load your cart.')
+          const message = loadError instanceof Error ? loadError.message : 'Unable to load your cart.'
+          setError(message)
+          showToast('error', message)
         }
       })
       .finally(() => {
@@ -88,8 +94,9 @@ export function CartPage() {
       } else {
         guestCartStore.getState().updateItemQuantity(item.productId, quantity)
       }
+      showToast('success', 'Cart quantity updated.')
     } catch (updateError) {
-      setError(updateError instanceof Error ? updateError.message : 'Unable to update your cart.')
+      showToast('error', updateError instanceof Error ? updateError.message : 'Unable to update your cart.')
     } finally {
       setBusyProductId(null)
     }
@@ -106,8 +113,9 @@ export function CartPage() {
       } else {
         guestCartStore.getState().removeItem(item.productId)
       }
+      showToast('success', 'Item removed from cart.')
     } catch (removeError) {
-      setError(removeError instanceof Error ? removeError.message : 'Unable to remove this item.')
+      showToast('error', removeError instanceof Error ? removeError.message : 'Unable to remove this item.')
     } finally {
       setBusyProductId(null)
     }
@@ -134,17 +142,6 @@ export function CartPage() {
           Checkout
         </a>
       </div>
-
-      {error && (
-        <p role="alert" className="mb-4 rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
-          {error}
-        </p>
-      )}
-      {imageError && (
-        <p role="status" className="mb-4 text-sm text-muted-foreground">
-          Some product images could not be loaded.
-        </p>
-      )}
 
       {isLoading ? (
         <section role="status" aria-label="Loading cart" className="space-y-3">

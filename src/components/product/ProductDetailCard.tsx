@@ -7,7 +7,6 @@ interface ProductDetailCardProps {
   isLoading?: boolean
   onAddToCart?: () => void
   isPending?: boolean
-  error?: string | null
 }
 
 export function ProductDetailCard({
@@ -15,11 +14,11 @@ export function ProductDetailCard({
   isLoading = false,
   onAddToCart,
   isPending = false,
-  error,
 }: ProductDetailCardProps) {
-  if (isLoading || !product) {
+  if (isLoading) {
     return <div className="rounded-lg border border-border bg-card p-6 text-sm text-muted-foreground">Loading product...</div>
   }
+  if (!product) return null
 
   const price = formatIndianCurrency(product.price ?? '0')
 
@@ -65,7 +64,6 @@ export function ProductDetailCard({
               >
                 {isPending ? 'Adding...' : 'Add to cart'}
               </Button>
-              {error && <p role="alert" className="mt-3 text-sm text-destructive">{error}</p>}
             </>
           )}
         </div>

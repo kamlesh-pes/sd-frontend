@@ -11,6 +11,7 @@ import { queryClient } from './lib/queryClient'
 import { authRequiredEvent, authSessionChangeEvent, getSession, hasAdminRole } from './lib/auth/session'
 import SiteHeader from './components/layout/SiteHeader'
 import SiteFooter from './components/layout/SiteFooter'
+import ToastViewport from './components/ui/Toast'
 
 export default function App() {
   const [pathname, setPathname] = useState(() => window.location.pathname.replace(/\/+$/, '') || '/')
@@ -55,6 +56,7 @@ export default function App() {
 
   return (
     <QueryClientProvider client={queryClient}>
+      <ToastViewport />
       {!pathname.startsWith('/admin') && <SiteHeader />}
       {pathname === '/login' ? (
         <LoginPage
@@ -65,7 +67,7 @@ export default function App() {
         <CartPage />
       ) : pathname === '/checkout' ? (
         session.isAuthenticated && !hasAdminRole(session.user) ? (
-          <CheckoutPage onOrderPlaced={() => navigate('/orders', { orderPlaced: true })} />
+          <CheckoutPage onOrderPlaced={() => navigate('/orders')} />
         ) : session.isAuthenticated ? (
           <main className="mx-auto max-w-4xl p-6">
             <h1 className="text-2xl font-bold text-foreground">Checkout unavailable</h1>

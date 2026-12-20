@@ -25,3 +25,13 @@ Admin routes are connected to the app: `/admin/products` shows product managemen
 ## API
 
 The frontend uses the `/api/v1` base path. Product browsing calls `GET /api/v1/products`; product search calls `GET /api/v1/search`; admin product creation uses `POST /api/v1/admin/products`. The backend remains authoritative for product data and validation.
+
+## Docker
+
+Start the frontend on the existing `sd-backend_sahastra-network` Docker network. The backend container must be named `sahastra-backend` and listen on port `8080`.
+
+```sh
+docker compose up --build -d
+```
+
+Open `http://localhost:8081`. Compose attaches the frontend to the existing backend network and routes `/api/v1` and `/media` requests to `http://sahastra-backend:8080`.

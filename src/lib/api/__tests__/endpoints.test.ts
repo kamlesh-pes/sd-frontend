@@ -64,7 +64,6 @@ describe('Endpoints', () => {
       expect(admin.catalog.brands).toBe('/admin/catalog/brands')
       expect(admin.products.create).toBe('/admin/products')
       expect(admin.products.list).toBe('/admin/products')
-      expect(admin.products.get('product-1')).toBe('/admin/products/product-1')
       expect(admin.products.update('product-1')).toBe('/admin/products/product-1')
       expect(admin.products.delete('product-1')).toBe('/admin/products/product-1')
       expect(admin.products.updateStock('product-1')).toBe('/admin/products/product-1/stock')

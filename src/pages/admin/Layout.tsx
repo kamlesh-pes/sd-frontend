@@ -7,9 +7,10 @@ export interface AdminLayoutProps {
   title: string
   children: ReactNode
   actions?: ReactNode
+  statusMessage?: string
 }
 
-export function AdminLayout({ title, children, actions }: AdminLayoutProps) {
+export function AdminLayout({ title, children, actions, statusMessage }: AdminLayoutProps) {
   const [menuOpen, setMenuOpen] = useState(false)
   const { user, isAuthenticated, logout } = useAuth()
 
@@ -80,11 +81,19 @@ export function AdminLayout({ title, children, actions }: AdminLayoutProps) {
             )}
           </nav>
         )}
+        {statusMessage && (
+          <div className="admin-site-header__progress" role="status">
+            <span className="sr-only">{statusMessage}</span>
+            <span aria-hidden="true" />
+          </div>
+        )}
       </header>
 
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-        <h1 className="mb-5 text-2xl font-bold text-foreground">{title}</h1>
-        {actions && <div className="mb-6 flex items-center justify-end">{actions}</div>}
+      <main className="mx-auto max-w-7xl cursor-default px-4 py-6 sm:px-6 lg:px-8">
+        <div className="mb-5 flex items-center justify-between gap-4">
+          <h1 className="min-w-0 text-2xl font-bold text-foreground">{title}</h1>
+          {actions && <div className="shrink-0">{actions}</div>}
+        </div>
         {children}
       </main>
     </div>
